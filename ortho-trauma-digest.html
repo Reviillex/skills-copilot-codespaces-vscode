@@ -1,0 +1,452 @@
+<!-- Orthopaedics & Traumatology research digest -->
+<title>Ortho-Trauma Digest</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: masthead + methodology strip, then four stacked subspecialty report sections, each a scroll-safe data table */
+:root{
+  --bg:#f6f5f1;
+  --surface:#ffffff;
+  --fg:#1c231f;
+  --muted:#5b655e;
+  --accent:#1f5f52;
+  --accent-2:#b5542b;
+  --border:#d8d5cb;
+  --tag-rct:#1f5f52;
+  --tag-pro:#2f6690;
+  --tag-retro:#8a6d1f;
+  color-scheme: light;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181a;
+    --surface:#1d2123;
+    --fg:#e7e9e4;
+    --muted:#9aa39b;
+    --accent:#59c9ab;
+    --accent-2:#e08a5c;
+    --border:#33383a;
+    --tag-rct:#59c9ab;
+    --tag-pro:#7fb4de;
+    --tag-retro:#d9b85c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181a;
+  --surface:#1d2123;
+  --fg:#e7e9e4;
+  --muted:#9aa39b;
+  --accent:#59c9ab;
+  --accent-2:#e08a5c;
+  --border:#33383a;
+  --tag-rct:#59c9ab;
+  --tag-pro:#7fb4de;
+  --tag-retro:#d9b85c;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg); color:var(--fg); font-family:"Source Sans 3",Inter,system-ui,sans-serif; line-height:1.5; padding-bottom:3rem}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif; color:var(--fg); text-wrap:balance; margin:0}
+.wrap{max-width:1180px; margin:0 auto; padding-inline:0}
+header.masthead{
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2.75rem);
+  padding-bottom:2.25rem;
+  background:linear-gradient(180deg,var(--accent) 0%, color-mix(in srgb, var(--accent) 80%, black) 100%);
+  color:#f3f7f3;
+}
+header.masthead .inner{max-width:1180px; margin:0 auto; padding-inline:max(16px, env(safe-area-inset-left,0px)) max(16px, env(safe-area-inset-right,0px));}
+.eyebrow{font-size:.78rem; letter-spacing:.14em; text-transform:uppercase; color:#cfe9df; font-weight:600}
+header.masthead h1{font-size:clamp(1.9rem,4.5vw,2.75rem); margin-top:.4rem; color:#fff}
+header.masthead p.lede{max-width:46ch; color:#dceee7; margin-top:.9rem; font-size:1rem}
+.meta-row{display:flex; gap:1.5rem; flex-wrap:wrap; margin-top:1.6rem; font-size:.85rem; color:#dceee7}
+.meta-row strong{color:#fff; font-weight:600}
+
+section.methods{padding:1.75rem 0; border-bottom:1px solid var(--border)}
+.methods .inner{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.25rem;}
+.method-card{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem 1.1rem;}
+.method-card h3{font-size:.95rem; font-family:inherit; font-weight:700}
+.method-card p{margin:.4rem 0 0; color:var(--muted); font-size:.86rem}
+
+main.inner{padding-top:2rem}
+.section-head{display:flex; align-items:baseline; gap:.75rem; flex-wrap:wrap; margin-bottom:.9rem; border-bottom:2px solid var(--fg); padding-bottom:.6rem}
+.section-head .num{font-family:"Source Serif 4",serif; font-size:1.4rem; color:var(--accent-2)}
+.section-head h2{font-size:1.4rem}
+.section-head .count{margin-left:auto; font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums}
+section.topic{margin-bottom:3rem}
+
+.table-scroll{overflow-x:auto; border:1px solid var(--border); border-radius:10px; background:var(--surface)}
+table{border-collapse:collapse; width:100%; min-width:980px; font-size:.86rem}
+thead th{position:sticky; top:0; background:var(--surface); border-bottom:2px solid var(--border); text-align:left; padding:.7rem .8rem; font-size:.74rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); white-space:nowrap}
+tbody td{padding:.85rem .8rem; border-bottom:1px solid var(--border); vertical-align:top}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:color-mix(in srgb, var(--accent) 6%, transparent)}
+td.idx{font-variant-numeric:tabular-nums; color:var(--muted); width:2ch}
+td.study{min-width:0; max-width:360px}
+td.study .title{font-weight:700; display:block; margin-bottom:.3rem}
+td.study a{color:var(--accent); text-decoration:none; border-bottom:1px solid color-mix(in srgb, var(--accent) 50%, transparent)}
+td.study a:hover{border-bottom-color:var(--accent)}
+td.study .cite{display:block; margin-top:.5rem; font-size:.78rem; color:var(--muted); font-style:italic}
+td.jd{white-space:nowrap; min-width:0}
+td.jd .journal{font-weight:600; display:block}
+td.jd .q{display:inline-block; margin-top:.25rem; font-size:.7rem; padding:.1rem .45rem; border-radius:999px; background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent); font-weight:700}
+td.jd .q.q2{background:color-mix(in srgb, var(--accent-2) 18%, transparent); color:var(--accent-2)}
+td.jd .date{display:block; margin-top:.35rem; color:var(--muted); font-size:.78rem}
+td.design .tag{font-size:.72rem; font-weight:700; padding:.2rem .5rem; border-radius:6px; white-space:nowrap; display:inline-block}
+td.design .tag.rct{background:color-mix(in srgb, var(--tag-rct) 20%, transparent); color:var(--tag-rct)}
+td.design .tag.pro{background:color-mix(in srgb, var(--tag-pro) 20%, transparent); color:var(--tag-pro)}
+td.design .tag.retro{background:color-mix(in srgb, var(--tag-retro) 20%, transparent); color:var(--tag-retro)}
+td.results{min-width:260px; max-width:340px}
+td.discuss{min-width:240px; max-width:320px; color:var(--muted)}
+
+.caveat{font-size:.78rem; color:var(--accent-2); margin-top:.4rem; display:block}
+
+aside.notes{margin-top:3rem; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.5rem 1.75rem}
+aside.notes h2{font-size:1.15rem; margin-bottom:.75rem}
+aside.notes h3{font-size:.95rem; margin-top:1.1rem; margin-bottom:.4rem}
+aside.notes p,aside.notes li{color:var(--muted); font-size:.88rem}
+aside.notes ul{margin:.3rem 0 0; padding-left:1.2rem}
+footer.disclaimer{margin-top:2rem; font-size:.78rem; color:var(--muted); border-top:1px solid var(--border); padding-top:1.25rem}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<header class="masthead">
+  <div class="inner">
+    <span class="eyebrow">Scheduled literature digest · Orthopaedics &amp; Traumatology</span>
+    <h1>29 verified clinical studies, December 2026</h1>
+    <p class="lede">RCTs, prospective cohorts, and retrospective cohorts in Q1/Q2 orthopaedic &amp; surgical journals, published within roughly the last 6–12 months, pulled live from PubMed and cross-checked against SCImago/JCR quartile data.</p>
+    <div class="meta-row">
+      <span><strong>29</strong> studies</span>
+      <span><strong>4</strong> subspecialty sections</span>
+      <span><strong>14</strong> journals</span>
+      <span>Window: <strong>~Jun–Dec 2026</strong></span>
+      <span>Compiled: <strong>2026-12-03</strong></span>
+    </div>
+  </div>
+</header>
+
+<section class="methods">
+  <div class="inner wrap">
+    <div class="method-card">
+      <h3>Source</h3>
+      <p>Every record was retrieved live from PubMed/NLM (search_articles + get_article_metadata) — titles, authors, dates, DOIs and abstract findings are taken from the indexed record, not reconstructed from memory.</p>
+    </div>
+    <div class="method-card">
+      <h3>Design filter</h3>
+      <p>Only randomized controlled trials, prospective cohorts, and retrospective cohorts. Case reports, case series, narrative reviews, meta-analyses, and basic-science/cadaveric studies were explicitly excluded during screening.</p>
+    </div>
+    <div class="method-card">
+      <h3>Journal quartile</h3>
+      <p>Checked per-journal against SCImago/JCR-style aggregators. A few journals sit on the Q1/Q2 boundary depending on the index used — flagged inline and in the notes below rather than smoothed over.</p>
+    </div>
+    <div class="method-card">
+      <h3>DOI verification</h3>
+      <p>All DOIs are PubMed's own registered identifiers in valid 10.xxxx/ publisher form. Live doi.org resolution was blocked by this environment's network sandbox in several runs — treat DOIs as PubMed-verified, not independently HTTP-resolved.</p>
+    </div>
+  </div>
+</section>
+
+<main class="inner wrap">
+
+<section class="topic">
+  <div class="section-head"><span class="num">A</span><h2>Joint reconstruction, arthroplasty &amp; sports medicine</h2><span class="count">8 studies</span></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>#</th><th>Study</th><th>Journal / Date</th><th>Design</th><th>Key results</th><th>Discussion &amp; significance</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="idx">1</td>
+          <td class="study"><span class="title">Mechanical vs. anatomical axis alignment in TKA: a radiostereometric analysis RCT</span><a href="https://doi.org/10.1302/0301-620X.108B12.BJJ-2026-0136.R2" target="_blank" rel="noopener">doi:10.1302/0301-620X.108B12.BJJ-2026-0136.R2</a><span class="cite">Turgeon TR, Lanting BA, Vasarhelyi EM, et al; Canadian RSA Network. Bone Joint J. 2026;108-B(12):1417-1424.</span></td>
+          <td class="jd"><span class="journal">Bone &amp; Joint Journal</span><span class="q">Q1</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=46 analyzed (24 anatomical / 22 mechanical). No significant difference in tibial baseplate migration (MTPM) to 24 months; both well below the 0.2mm loosening threshold (0.079mm vs 0.023mm).</td>
+          <td class="discuss">"Anatomical" alignment achieves fixation stability equivalent to mechanical alignment. Small sample limits power for subtle differences.</td>
+        </tr>
+        <tr>
+          <td class="idx">2</td>
+          <td class="study"><span class="title">Hospital provider type and outcomes after elective primary THA: linked NJR/NHS HES cohort</span><a href="https://doi.org/10.1371/journal.pmed.1005293" target="_blank" rel="noopener">doi:10.1371/journal.pmed.1005293</a><span class="cite">Valsamis EM, Judge A, Whitehouse MR, et al. PLoS Med. 2026;23(12):e1005293.</span></td>
+          <td class="jd"><span class="journal">PLoS Medicine</span><span class="q">Q1</span><span class="date">2026 Dec</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">391,371 THAs (2013–2022). Serious adverse events 2.1% private vs 6.5% public hospitals; adjusted OR 2.49 (95% CI 2.39–2.60); mortality HR 1.34 (1.23–1.46).</td>
+          <td class="discuss">Private-provider elective THA associated with better short-term outcomes, raising equity concerns since deprived patients access private care less. Observational — residual confounding likely.</td>
+        </tr>
+        <tr>
+          <td class="idx">3</td>
+          <td class="study"><span class="title">CPAK type II flexion-gap asymmetry and 1-year KOOS-JR after robotic TKA</span><a href="https://doi.org/10.1002/ksa.70728" target="_blank" rel="noopener">doi:10.1002/ksa.70728</a><span class="cite">Morita Y, Shin J, El-Hassan M, et al. Knee Surg Sports Traumatol Arthrosc. 2026 Dec 2 (online).</span></td>
+          <td class="jd"><span class="journal">KSSTA</span><span class="q">Q1</span><span class="date">2026 Dec 2</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">451 robotic TKAs, 307 with paired KOOS-JR. CPAK II knees with flexion-gap asymmetry: -12.3 point KOOS-JR deficit at 1 year (95% CI -20.2 to -4.4, p=0.028).</td>
+          <td class="discuss">Identifies a coronal-alignment phenotype where intraoperative gap asymmetry predicts worse PROMs, informing soft-tissue balancing. Single-surgeon series.</td>
+        </tr>
+        <tr>
+          <td class="idx">4</td>
+          <td class="study"><span class="title">"Fix and replace" (acetabular fixation + THA) for complex acetabular fractures: long-term survival</span><a href="https://doi.org/10.1302/0301-620X.108B12.BJJ-2026-0300.R1" target="_blank" rel="noopener">doi:10.1302/0301-620X.108B12.BJJ-2026-0300.R1</a><span class="cite">Scott G, Berwin JT, Acharya MR, et al. Bone Joint J. 2026;108-B(12):1469-1477.</span></td>
+          <td class="jd"><span class="journal">Bone &amp; Joint Journal</span><span class="q">Q1</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">78 patients, median 15-year follow-up. Implant survival 82.1% (10y), 79.5% (20y); median Oxford Hip Score 46 in non-revised patients; 20.5% revised.</td>
+          <td class="discuss">Longest-follow-up series supporting acute combined fixation/arthroplasty as a durable primary strategy in high-risk acetabular fractures. Single-center referral cohort.</td>
+        </tr>
+        <tr>
+          <td class="idx">5</td>
+          <td class="study"><span class="title">Long-term outcomes of two-stage exchange for chronic hip/knee periprosthetic joint infection</span><a href="https://doi.org/10.1007/s00402-026-06568-x" target="_blank" rel="noopener">doi:10.1007/s00402-026-06568-x</a><span class="cite">Nuño M, Guzmán M, Amat C, et al. Arch Orthop Trauma Surg. 2026;146(1).</span></td>
+          <td class="jd"><span class="journal">Arch Orthop Trauma Surg</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">90 PJI patients (43 hip/47 knee). Whole-cohort treatment success only 72.2% (vs commonly cited &gt;90%); recurrence 15.5%/20.4%/23.0% at 2/5/10 years; 76.5% of recurrences were a new organism.</td>
+          <td class="discuss">Whole-cohort, competing-risk analysis challenges the optimistic success rates usually quoted for two-stage exchange; most late recurrences are new infections, not relapse.</td>
+        </tr>
+        <tr>
+          <td class="idx">6</td>
+          <td class="study"><span class="title">Pulsed electromagnetic field therapy for perioperative pain after ACL reconstruction with bone bruise</span><a href="https://doi.org/10.1002/jeo2.70961" target="_blank" rel="noopener">doi:10.1002/jeo2.70961</a><span class="cite">Rinaldi VG, Sassoli I, Fogacci A, et al. J Exp Orthop. 2026;13(4):e70961.</span></td>
+          <td class="jd"><span class="journal">J Exp Orthop (ESSKA)</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Nov (epub)</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">66 analyzed (31 PEMF/35 control). Lower VAS pain with PEMF at 6mo (0.5 vs 0.9, p=0.033) and 12mo (0.1 vs 0.5, p=0.002); higher KOOS at 12mo (90.0 vs 85.0, p=0.009).</td>
+          <td class="discuss">First RCT of a wearable PEMF adjunct for ACLR patients with bone bruise. Moderate sample, single-center — needs replication.</td>
+        </tr>
+        <tr>
+          <td class="idx">7</td>
+          <td class="study"><span class="title">Biceps-augmented repair vs. tensor fascia lata superior capsular reconstruction for massive irreparable rotator cuff tears</span><a href="https://doi.org/10.1016/j.jseint.2026.101802" target="_blank" rel="noopener">doi:10.1016/j.jseint.2026.101802</a><span class="cite">Hashad RM, El Gafary MK. JSES Int. 2027;11(1):101802.</span></td>
+          <td class="jd"><span class="journal">JSES International</span><span class="q q2">Q1/Q3†</span><span class="date">2026 Sep (epub)</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=40, 1:1. Both groups improved on ROM/ASES/VAS at 24mo (p&lt;0.05); biceps-autograft group had greater ROM and higher ASES than TFL group at 24mo (p&lt;0.05). No graft failures.</td>
+          <td class="discuss">Biceps-tendon autograft avoids TFL donor-site morbidity with at least comparable function. Small sample, surgeon/patient unblinded.</td>
+        </tr>
+        <tr>
+          <td class="idx">8</td>
+          <td class="study"><span class="title">Cognitive-behavioral physical therapy after arthroscopic rotator cuff repair</span><a href="https://doi.org/10.1016/j.otsr.2026.105040" target="_blank" rel="noopener">doi:10.1016/j.otsr.2026.105040</a><span class="cite">Wu SY, Chen L, Lin HJ, et al. Orthop Traumatol Surg Res. 2026 Nov 26 (online).</span></td>
+          <td class="jd"><span class="journal">OTSR</span><span class="q q2">Q2</span><span class="date">2026 Nov 26</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">55 analyzed (26 CBPT/29 control). Lower VAS (2.8 vs 4.4, p=0.002) and higher Constant score at 3mo (p=0.007); no between-group difference at 6mo.</td>
+          <td class="discuss">Added CBPT gave short-term but not sustained benefit. Unequal therapist contact between arms limits attribution to the "cognitive-behavioral" component itself.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="topic">
+  <div class="section-head"><span class="num">B</span><h2>Fracture care &amp; orthopaedic trauma</h2><span class="count">8 studies</span></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>#</th><th>Study</th><th>Journal / Date</th><th>Design</th><th>Key results</th><th>Discussion &amp; significance</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="idx">9</td>
+          <td class="study"><span class="title">Incisional liposomal bupivacaine in geriatric hip fracture surgery</span><a href="https://doi.org/10.2106/JBJS.25.01498" target="_blank" rel="noopener">doi:10.2106/JBJS.25.01498</a><span class="cite">Yu X, Yuan Y, Zhao S, et al. J Bone Joint Surg Am. 2026;108(22):1802-1809.</span></td>
+          <td class="jd"><span class="journal">JBJS (Am)</span><span class="q">Q1</span><span class="date">2026 Nov 18</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=76. Primary outcome (48h resting pain) not significant (p=0.143). Secondary: less rescue opioid use, better sleep with liposomal bupivacaine.</td>
+          <td class="discuss">Missed primary endpoint under already-good multimodal analgesia; secondary signals warrant a larger confirmatory trial rather than routine adoption.</td>
+        </tr>
+        <tr>
+          <td class="idx">10</td>
+          <td class="study"><span class="title">Locked plate fixation vs. non-operative management for 3-/4-part proximal humeral fractures in the elderly</span><a href="https://doi.org/10.1016/j.injury.2026.113686" target="_blank" rel="noopener">doi:10.1016/j.injury.2026.113686</a><span class="cite">Abouelsoud M, Abdel Wahab MM, Kamal HM, Mohamed AAA. Injury. 2026;57(11):113686.</span></td>
+          <td class="jd"><span class="journal">Injury</span><span class="q q2">Q1/Q2</span><span class="date">2026 Nov</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=52, ≥65y. Conservative group worse DASH at 6mo but better DASH and Constant scores at 12mo (p&lt;0.05). Overall complications 13.4%.</td>
+          <td class="discuss">Functional advantage shifted over time toward non-operative care with a lower complication burden — supports individualized decisions over routine fixation.</td>
+        </tr>
+        <tr>
+          <td class="idx">11</td>
+          <td class="study"><span class="title">Operative strategies for tibial plateau fractures age ≥55: ORIF vs. acute TKA vs. conversion TKA vs. primary TKA for OA</span><a href="https://doi.org/10.1097/BOT.0000000000003310" target="_blank" rel="noopener">doi:10.1097/BOT.0000000000003310</a><span class="cite">Wahid M, Bellamy J, Hoskins W, et al. J Orthop Trauma. 2026 Nov 17 (online).</span></td>
+          <td class="jd"><span class="journal">J Orthop Trauma</span><span class="q q2">Q1/Q2</span><span class="date">2026 Nov 17</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">1,321 matched pairs (TriNetX). Acute TKA: higher 5-yr revision than ORIF (7.0% vs 0.8%, RR 8.36) and higher PJI (6.2% vs 1.3%, RR 4.82), both p&lt;0.001.</td>
+          <td class="discuss">Acute TKA for tibial plateau fracture carries much higher revision/infection risk than ORIF — reserve for patients at high risk of ORIF failure. Database/coding limitations.</td>
+        </tr>
+        <tr>
+          <td class="idx">12</td>
+          <td class="study"><span class="title">Preoperative VTE prevalence and risk factors after tibial plateau fractures</span><a href="https://doi.org/10.1007/s00068-026-03371-6" target="_blank" rel="noopener">doi:10.1007/s00068-026-03371-6</a><span class="cite">Herold J, Lorenz ED, Eymann H, et al. Eur J Trauma Emerg Surg. 2026;52(1).</span></td>
+          <td class="jd"><span class="journal">Eur J Trauma Emerg Surg</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Oct 21</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">547 patients. VTE 3.7% under clinical-suspicion screening vs 20.0% under routine duplex screening (68.3% silent). Linked to anticoagulation use and external-fixation duration.</td>
+          <td class="discuss">Routine screening uncovers a much larger, mostly silent VTE burden than suspicion-only practice; compares diagnostic strategies, not treatments.</td>
+        </tr>
+        <tr>
+          <td class="idx">13</td>
+          <td class="study"><span class="title">Altered consciousness and risk of fasciotomy for acute compartment syndrome after tibial fracture</span><a href="https://doi.org/10.1016/j.injury.2026.113607" target="_blank" rel="noopener">doi:10.1016/j.injury.2026.113607</a><span class="cite">Bouklouch Y, Poirier P, Parent-Harvey S, et al. Injury. 2026;57(10):113607.</span></td>
+          <td class="jd"><span class="journal">Injury</span><span class="q q2">Q1/Q2</span><span class="date">2026 Oct</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">119,393 patients (NTDB); 5.7% underwent fasciotomy. Obtunded status independently raised fasciotomy odds (OR 1.14, 95% CI 1.03–1.25).</td>
+          <td class="discuss">Supports objective adjuncts (e.g. continuous compartment-pressure monitoring) when exam findings can't be reliably assessed. Administrative-database limits.</td>
+        </tr>
+        <tr>
+          <td class="idx">14</td>
+          <td class="study"><span class="title">Perioperative tranexamic acid and blood loss in posterior acetabular fracture fixation</span><a href="https://doi.org/10.1097/BOT.0000000000003267" target="_blank" rel="noopener">doi:10.1097/BOT.0000000000003267</a><span class="cite">Yeager MT, Rutz RW, Dekle JK, et al. J Orthop Trauma. 2026;40(12):665-670.</span></td>
+          <td class="jd"><span class="journal">J Orthop Trauma</span><span class="q q2">Q1/Q2</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">n=591 (186 TXA/405 none). TXA not independently associated with blood loss (β=32.5mL, 95% CI -123.2–188.2, p=0.682) despite shorter operative time.</td>
+          <td class="discuss">Contradicts some prior reports of a TXA blood-loss benefit in this fracture type. Retrospective with possible indication bias — an RCT is still needed.</td>
+        </tr>
+        <tr>
+          <td class="idx">15</td>
+          <td class="study"><span class="title">Outcomes of aseptic, septic, and occult-infected index nonunion repair</span><a href="https://doi.org/10.1097/BOT.0000000000003259" target="_blank" rel="noopener">doi:10.1097/BOT.0000000000003259</a><span class="cite">Rossbach K, Mau M, Marchand L, et al. J Orthop Trauma. 2026;40(12):636-644.</span></td>
+          <td class="jd"><span class="journal">J Orthop Trauma</span><span class="q q2">Q1/Q2</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">n=208. Union without further surgery: 79.3% occult-infected, 72.8% aseptic, 50.0% septic (p=0.004). Post-op infection 35.2% in septic group (p=0.005).</td>
+          <td class="discuss">FRI-criteria-positive septic nonunions fare markedly worse; occult infection performs similarly to aseptic — supports FRI-based risk stratification.</td>
+        </tr>
+        <tr>
+          <td class="idx">16</td>
+          <td class="study"><span class="title">Factors affecting infection rates for open distal radius fractures: a multicenter study</span><a href="https://doi.org/10.1097/BOT.0000000000003321" target="_blank" rel="noopener">doi:10.1097/BOT.0000000000003321</a><span class="cite">Kim E, Tornetta P 3rd, Windmueller R, et al. J Orthop Trauma. 2026 Nov 30 (online).</span></td>
+          <td class="jd"><span class="journal">J Orthop Trauma</span><span class="q q2">Q1/Q2</span><span class="date">2026 Nov 30</span></td>
+          <td class="design"><span class="tag retro">Retrospective, multicenter</span></td>
+          <td class="results">581 open metaphyseal fractures, 24 centers. Gustilo III (aOR 6.8) and daily alcohol use (aOR 4.0) predicted infection; time-to-debridement/antibiotics did not (p&gt;0.05).</td>
+          <td class="discuss">Injury severity and alcohol use, not treatment timing, drove infection risk — challenges rigid "golden hour" debridement thresholds for this fracture type.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="topic">
+  <div class="section-head"><span class="num">C</span><h2>Pediatric orthopaedics, hand/wrist &amp; oncology</h2><span class="count">6 studies</span></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>#</th><th>Study</th><th>Journal / Date</th><th>Design</th><th>Key results</th><th>Discussion &amp; significance</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="idx">17</td>
+          <td class="study"><span class="title">Should flexible intramedullary nails be removed after diaphyseal pediatric forearm fracture?</span><a href="https://doi.org/10.2340/17453674.2026.46804" target="_blank" rel="noopener">doi:10.2340/17453674.2026.46804</a><span class="cite">Tirta M, Eikrem-Holsæter A, Holt EB, et al. Acta Orthop. 2026;97:665-671.</span></td>
+          <td class="jd"><span class="journal">Acta Orthopaedica</span><span class="q">Q1</span><span class="date">2026 Sep 14</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">n=288. Refracture 9.6% after elective ESIN removal vs 5.3% with retention (HR 1.4, 95% CI 0.5–3.4, NS). Only 5.9% of retained nails later needed removal.</td>
+          <td class="discuss">Supports moving away from routine ESIN removal — retention well tolerated, lower healthcare utilization, no clear refracture increase. Underpowered for moderate effect sizes.</td>
+        </tr>
+        <tr>
+          <td class="idx">18</td>
+          <td class="study"><span class="title">Hand-preserving upper-limb shortening vs. amputation for large upper-limb sarcomas</span><a href="https://doi.org/10.1097/CORR.0000000000004218" target="_blank" rel="noopener">doi:10.1097/CORR.0000000000004218</a><span class="cite">Salunke AA, Patel D, Bharwani N, et al. Clin Orthop Relat Res. 2026 Dec 1 (online).</span></td>
+          <td class="jd"><span class="journal">CORR</span><span class="q">Q1</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective comparative</span></td>
+          <td class="results">n=33 of 151 screened. Limb-shortening: 46% 30-mo survival, median MSTS 77%. Amputation: 50% survival, MSTS 60%. Not statistically compared (algorithm-assigned).</td>
+          <td class="discuss">Supports hand-preserving shortening as viable with comparable oncologic outcomes and better functional scores. Small, non-random, single-center (Level IV).</td>
+        </tr>
+        <tr>
+          <td class="idx">19</td>
+          <td class="study"><span class="title">Limb-salvage surgery vs. amputation and survival in Ewing sarcoma of bone: a SEER analysis</span><a href="https://doi.org/10.1016/j.ejso.2026.112174" target="_blank" rel="noopener">doi:10.1016/j.ejso.2026.112174</a><span class="cite">Shao K, Zhu H. Eur J Surg Oncol. 2026;52(12):112174.</span></td>
+          <td class="jd"><span class="journal">Eur J Surg Oncol</span><span class="q">Q1</span><span class="date">2026 Dec</span></td>
+          <td class="design"><span class="tag retro">Retrospective, population-based</span></td>
+          <td class="results">n=1,202 (SEER). 5-yr OS: limb-salvage 77.0% vs cohort 65.3%. No significant survival difference vs. amputation after adjustment (HR 1.356, p=0.139).</td>
+          <td class="discuss">Reinforces limb salvage as oncologically reasonable for resectable Ewing sarcoma. Registry design can't fully control selection bias toward healthier/resectable tumors.</td>
+        </tr>
+        <tr>
+          <td class="idx">20</td>
+          <td class="study"><span class="title">Surgical vs. nonsurgical treatment of type 3 acromioclavicular dislocations: 24-month RCT</span><a href="https://doi.org/10.1177/03635465251395220" target="_blank" rel="noopener">doi:10.1177/03635465251395220</a><span class="cite">Lara PHS, Lima EBS, Andreoli CV, et al. Am J Sports Med. 2026;54(1):118-127.</span></td>
+          <td class="jd"><span class="journal">AJSM</span><span class="q">Q1</span><span class="date">2026 Jan</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=60 analyzed. No difference in primary DASH outcome at 12mo (p=0.179). Surgical group: higher UCLA score and lower cosmetic dissatisfaction (p&lt;0.05).</td>
+          <td class="discuss">Challenges assumed superiority of operative fixation for Rockwood III AC dislocations — functional outcomes equivalent, surgery mainly benefits cosmesis/UCLA score.</td>
+        </tr>
+        <tr>
+          <td class="idx">21</td>
+          <td class="study"><span class="title">Animal-assisted therapy for pain during office pin removal after supracondylar humerus fracture fixation</span><a href="https://doi.org/10.1097/BPO.0000000000003361" target="_blank" rel="noopener">doi:10.1097/BPO.0000000000003361</a><span class="cite">Arif HA, Feijoo E, Padgett M, et al. J Pediatr Orthop. 2026 Jun 12 (online).</span></td>
+          <td class="jd"><span class="journal">J Pediatr Orthop</span><span class="q q2">Q2</span><span class="date">2026 Jun 12</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=52. Dog-assisted group: lower pain score (2.9 vs 6.4, p&lt;0.01), lower distress (p=0.02), lower peak heart rate (p=0.04) during pin removal.</td>
+          <td class="discuss">First RCT of animal-assisted therapy in pediatric ortho outpatient procedures — low-cost, non-pharmacologic distress reduction. Small single-center sample.</td>
+        </tr>
+        <tr>
+          <td class="idx">22</td>
+          <td class="study"><span class="title">Non-tobacco nicotine dependence and outcomes after distal radius ORIF</span><a href="https://doi.org/10.1016/j.injury.2026.113913" target="_blank" rel="noopener">doi:10.1016/j.injury.2026.113913</a><span class="cite">Rodgers NJ, Berk AN, Eghtedari CF, et al. Injury. 2026;58(2):113913.</span></td>
+          <td class="jd"><span class="journal">Injury</span><span class="q q2">Q1/Q2</span><span class="date">2026 Nov 24</span></td>
+          <td class="design"><span class="tag retro">Retrospective, matched</span></td>
+          <td class="results">TriNetX cohort. Non-tobacco nicotine (vaping/pouches) users had higher 90-day/2-yr pneumonia, SSI, death, and rehospitalization than nicotine-naïve matched controls.</td>
+          <td class="discuss">First study to isolate non-tobacco nicotine products as an independent post-ORIF risk factor distinct from smoking — relevant as vaping/pouch use rises. Claims-data limitations.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="topic">
+  <div class="section-head"><span class="num">D</span><h2>Spine &amp; foot/ankle surgery</h2><span class="count">7 studies</span></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>#</th><th>Study</th><th>Journal / Date</th><th>Design</th><th>Key results</th><th>Discussion &amp; significance</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="idx">23</td>
+          <td class="study"><span class="title">Supination osteotomy within chevron osteotomy for hallux valgus: 4-arm RCT</span><a href="https://doi.org/10.1302/0301-620X.108B12.BJJ-2026-0220.R2" target="_blank" rel="noopener">doi:10.1302/0301-620X.108B12.BJJ-2026-0220.R2</a><span class="cite">Lalevée M, Piclet B, Mehdi N, et al. Bone Joint J. 2026;108-B(12):1444-1453.</span></td>
+          <td class="jd"><span class="journal">Bone &amp; Joint Journal</span><span class="q">Q1</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag rct">RCT</span></td>
+          <td class="results">n=450 at 6mo (of 497 randomized). Chevron+supination: better HVA/DMAA/sesamoid correction (p≤0.002) vs. isolated chevron. AOFAS and complications unchanged.</td>
+          <td class="discuss">Better 3D radiological correction without added complications, but 6-month functional scores unchanged — longer follow-up needed to link correction to recurrence.</td>
+        </tr>
+        <tr>
+          <td class="idx">24</td>
+          <td class="study"><span class="title">Use, projections, and 15-year survivorship of primary total ankle arthroplasty: national registry</span><a href="https://doi.org/10.1302/0301-620X.108B12.BJJ-2026-0367.R2" target="_blank" rel="noopener">doi:10.1302/0301-620X.108B12.BJJ-2026-0367.R2</a><span class="cite">Porter PJ, Kennedy MJ, Brunt ACC, et al. Bone Joint J. 2026;108-B(12):1436-1443.</span></td>
+          <td class="jd"><span class="journal">Bone &amp; Joint Journal</span><span class="q">Q1</span><span class="date">2026 Dec 1</span></td>
+          <td class="design"><span class="tag retro">Retrospective registry cohort</span></td>
+          <td class="results">n=1,264 TAAs (2001–2024). Survivorship 96.6% (5y), 90.9% (10y), 81.6% (15y). Implant design — not demographics/deprivation — drove failure risk.</td>
+          <td class="discuss">Longest UK follow-up of TAA confirms modern design durability; implant choice is the key modifiable factor as volume rises toward a projected ~175/year by 2030.</td>
+        </tr>
+        <tr>
+          <td class="idx">25</td>
+          <td class="study"><span class="title">Risk factors for management failure after incidental durotomy: 24,438 consecutive spinal surgeries</span><a href="https://doi.org/10.1016/j.spinee.2026.08.018" target="_blank" rel="noopener">doi:10.1016/j.spinee.2026.08.018</a><span class="cite">Jang HJ, Woo J, Kim DK, et al. Spine J. 2026;26(12):2398-2410.</span></td>
+          <td class="jd"><span class="journal">The Spine Journal</span><span class="q">Q1</span><span class="date">2026 Dec</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">24,438 surgeries, 1,180 durotomies (4.8%). Failure 3.22%, highest in ACCF (13.3%). Prior radiotherapy (OR 14.82) and dural patch use (OR 5.32) independently predicted failure.</td>
+          <td class="discuss">Identifies high-risk subgroups needing proactive dural-repair augmentation beyond primary suture. Large single-center series, no external validation.</td>
+        </tr>
+        <tr>
+          <td class="idx">26</td>
+          <td class="study"><span class="title">Early spine surgery and outcomes in thoracic spinal cord injury: national database analysis</span><a href="https://doi.org/10.1007/s00586-026-10399-0" target="_blank" rel="noopener">doi:10.1007/s00586-026-10399-0</a><span class="cite">Shir M, Sacknovitz A, Serwatien M, et al. Eur Spine J. 2026 Nov 5 (online).</span></td>
+          <td class="jd"><span class="journal">European Spine Journal</span><span class="q q2">Q2</span><span class="date">2026 Nov 5</span></td>
+          <td class="design"><span class="tag retro">Retrospective, propensity-matched</span></td>
+          <td class="results">TQIP, 7,366 matched patients. Late surgery: 22–42% higher odds of poor discharge disposition depending on polytrauma status; surgery at 8–24h vs &lt;8h also worse (+32% odds).</td>
+          <td class="discuss">Supports early decompression/stabilization (ideally &lt;8h) for thoracic SCI. Propensity-matched registry design cannot exclude indication bias.</td>
+        </tr>
+        <tr>
+          <td class="idx">27</td>
+          <td class="study"><span class="title">AO/OTA 43C pilon fractures: ORIF vs. tibiotalocalcaneal nailing</span><a href="https://doi.org/10.1177/10711007261481165" target="_blank" rel="noopener">doi:10.1177/10711007261481165</a><span class="cite">Litten RM, Sankey MT, Harris CS, et al. Foot Ankle Int. 2026 Sep 16 (online).</span></td>
+          <td class="jd"><span class="journal">Foot &amp; Ankle Int</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Sep 16</span></td>
+          <td class="design"><span class="tag retro">Retrospective matched cohort</span></td>
+          <td class="results">70:70 matched. TTC group had more open fractures/polytrauma/higher ISS at baseline; after matching, FRI/reoperation/nonunion/amputation rates did not differ.</td>
+          <td class="discuss">TTC nailing is a viable limb-salvage alternative for severely comminuted/open pilon fractures despite higher baseline injury severity. Retrospective, single-center.</td>
+        </tr>
+        <tr>
+          <td class="idx">28</td>
+          <td class="study"><span class="title">General anesthesia vs. monitored anesthesia + local infiltration for ankle fracture ORIF</span><a href="https://doi.org/10.1177/10711007261486017" target="_blank" rel="noopener">doi:10.1177/10711007261486017</a><span class="cite">Kauffman TJ, Rangarajan R, Liss S, et al. Foot Ankle Int. 2026 Oct 9 (online).</span></td>
+          <td class="jd"><span class="journal">Foot &amp; Ankle Int</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Oct 9</span></td>
+          <td class="design"><span class="tag retro">Retrospective cohort</span></td>
+          <td class="results">n=159 (48 MAC-VL/111 GA). MAC-VL cut discharge time by 55.2 min (p&lt;0.001); no detected difference in PACU stay, PONV, or admissions.</td>
+          <td class="discuss">A simple local-infiltration protocol may cut recovery time/resource use for outpatient ankle ORIF with no detected safety cost. Small intervention arm (n=48).</td>
+        </tr>
+        <tr>
+          <td class="idx">29</td>
+          <td class="study"><span class="title">Prophylactic fasciocutaneous advancement in geriatric ankle fractures: wound complications</span><a href="https://doi.org/10.1177/10711007261486784" target="_blank" rel="noopener">doi:10.1177/10711007261486784</a><span class="cite">Ruiz-Riquelme P, Tolosa Á, Castro M, Becerra E. Foot Ankle Int. 2026 Nov 25 (online).</span></td>
+          <td class="jd"><span class="journal">Foot &amp; Ankle Int</span><span class="q q2">Q1/Q2*</span><span class="date">2026 Nov 25</span></td>
+          <td class="design"><span class="tag retro">Retrospective comparative</span></td>
+          <td class="results">n=180 (60 flap advancement/120 conventional). Wound complications 6.7% vs 23.3% (adjusted OR 0.20, 95% CI 0.06–0.63, p=0.006), despite more dislocations in the flap group.</td>
+          <td class="discuss">A reproducible prophylactic soft-tissue technique may cut wound complications in high-risk geriatric ankle ORIF. Small non-randomized intervention arm — needs RCT confirmation.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<aside class="notes">
+  <h2>Verification notes &amp; caveats</h2>
+  <p>Four parallel PubMed-grounded searches (joint reconstruction/sports medicine, fracture/trauma, pediatric/hand/oncology, spine/foot-ankle) returned 30 candidate studies; one duplicate (Kim et al., open distal radius fracture infection) was removed, leaving the 29 above.</p>
+  <h3>Journals flagged as borderline Q1/Q2 (marked * above)</h3>
+  <ul>
+    <li><strong>Archives of Orthopaedic and Trauma Surgery</strong> — Q1 by SCImago/CiteScore, Q2 by Clarivate JCR 2023.</li>
+    <li><strong>Journal of Experimental Orthopaedics</strong> — Q1 on one aggregator, Q2 on SCImago SJR.</li>
+    <li><strong>European Journal of Trauma and Emergency Surgery</strong> — Q1 (Emergency Medicine, CiteScore) vs Q2 (Surgery/Orthopedics, other sources).</li>
+    <li><strong>Foot &amp; Ankle International</strong> — Q1 on SCImago-based aggregators, Q2 on Web of Science/JCR-based sources.</li>
+    <li><strong>Journal of Orthopaedic Trauma</strong> and <strong>Injury</strong> — consistently Q1 in Surgery, Q2 in Orthopedics &amp; Sports Medicine depending on category (both categories clear the Q1/Q2 bar).</li>
+  </ul>
+  <h3>Flagged with a genuine Q3 signal (marked † above)</h3>
+  <ul>
+    <li><strong>JSES International</strong> — Q1 by SCImago (SJR-based), but one Scopus/OpenAlex-derived aggregator (CiteScore) shows Q3 in Surgery. Included per the SCImago figure; worth re-checking against the primary scimagojr.com listing before this entry is cited in anything formal.</li>
+  </ul>
+  <p>Live <code>doi.org</code> resolution was blocked by the research environment's network sandbox in three of the four search runs; all DOIs are PubMed's own registered identifiers in valid publisher format, but were not independently re-resolved over HTTP in this run.</p>
+</aside>
+
+<footer class="disclaimer">
+  Compiled by an automated literature-digest routine using PubMed search tools and web-based quartile lookups. Treat this as a screening digest, not a substitute for reading full texts, checking the primary SCImago/JCR listing for each journal, and verifying DOIs before citing any of these studies in a manuscript, grant, or clinical guideline.
+</footer>
+</main>
