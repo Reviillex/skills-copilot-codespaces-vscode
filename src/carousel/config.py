@@ -45,6 +45,32 @@ class PubMedConfig:
 
 
 @dataclass
+class ScoringConfig:
+    """Weights for the 1-5 scores that rank articles; the total is their weighted mean."""
+
+    relevance: float = 1.0
+    evidence: float = 1.0
+    audience: float = 1.0
+    top: int = 3
+    small_sample: int = 50  # primary studies below this lose one evidence point
+
+    def __post_init__(self) -> None:
+        weights = (self.relevance, self.evidence, self.audience)
+        if min(weights) < 0 or sum(weights) == 0:
+            raise ValueError("[scoring] weights must be zero or more, and at least one above zero")
+        if self.top < 1:
+            raise ValueError("[scoring] top must be at least 1")
+
+
+@dataclass
+class HistoryConfig:
+    posted: Path = Path("posted.csv")
+
+    def __post_init__(self) -> None:
+        self.posted = Path(self.posted)
+
+
+@dataclass
 class YouTubeConfig:
     region: str = "ID"
     language: str = "id"
@@ -67,6 +93,8 @@ class Config:
     writing: WritingConfig = field(default_factory=WritingConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     pubmed: PubMedConfig = field(default_factory=PubMedConfig)
+    scoring: ScoringConfig = field(default_factory=ScoringConfig)
+    history: HistoryConfig = field(default_factory=HistoryConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     gemini: GeminiConfig = field(default_factory=GeminiConfig)
 
@@ -91,6 +119,8 @@ def load_config(path: Path | None = None) -> Config:
         writing=_fill(WritingConfig, raw.get("writing", {})),
         model=_fill(ModelConfig, raw.get("model", {})),
         pubmed=_fill(PubMedConfig, raw.get("pubmed", {})),
+        scoring=_fill(ScoringConfig, raw.get("scoring", {})),
+        history=_fill(HistoryConfig, raw.get("history", {})),
         youtube=_fill(YouTubeConfig, raw.get("youtube", {})),
         gemini=_fill(GeminiConfig, raw.get("gemini", {})),
     )

@@ -1,0 +1,25 @@
+{
+  "articles": [
+    {
+      "identifiers": {"pmid": "33333333", "pmc": "PMC8888888", "doi": "10.1001/example.2026.3"},
+      "title": "Walking and sleep quality in adults: a randomized clinical trial.",
+      "abstract": "BACKGROUND: Poor sleep affects 30% of adults.\n\nMETHODS: We randomized 240 healthy adults to daily walking or usual activity.\n\nRESULTS: Sleep improved with walking (mean difference, -1.5 points; 95% CI, -2.1 to -0.9; P < .001). Adherence was good. Insomnia fell by 12.5% vs. 4% in controls.\n\nCONCLUSIONS: Walking improved sleep.",
+      "journal": {"title": "JAMA network open", "iso_abbreviation": "JAMA Netw Open"},
+      "authors": [{"last_name": "Wijaya", "fore_name": "Sari"}, {"collective_name": "WALK Team"}],
+      "publication_date": {"year": "2026", "month": "Dec", "day": "01"},
+      "electronic_publication_date": {"year": "2026", "month": "12", "day": "05"},
+      "article_types": ["Journal Article", "Randomized Controlled Trial"]
+    },
+    {
+      "notices": [{"type": "retraction", "message": "This article has been retracted.", "pmid": "44444445"}],
+      "identifiers": {"pmid": "44444444", "doi": "10.1001/example.2026.4"},
+      "title": "Coffee and sleep: systematic review and meta-analysis.",
+      "abstract": "RESULTS: Coffee cut sleep by 45 minutes (95% CI, 30 to 60).",
+      "journal": {"iso_abbreviation": "BMJ"},
+      "authors": [{"last_name": "Doe"}],
+      "publication_date": {"year": "2026", "season": "Aug-Sep"},
+      "article_types": ["Journal Article", "Retracted Publication"]
+    }
+  ],
+  "count": 2
+}

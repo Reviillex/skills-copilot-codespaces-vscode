@@ -53,6 +53,8 @@ class Paper:
     design: str = "other"
     full_text: str = ""
     license: str = ""
+    published: str = ""  # YYYY-MM-DD, or shorter when PubMed has no day or month
+    notices: list[str] = field(default_factory=list)  # e.g. "retraction", "expression of concern"
 
     @property
     def is_observational(self) -> bool:
@@ -152,6 +154,13 @@ def search(cfg: PubMedConfig) -> list[str]:
     return json.loads(body)["esearchresult"]["idlist"]
 
 
+def find_recent(term: str, cfg: PubMedConfig) -> list[str]:
+    """PMIDs matching ``term`` that PubMed added within the configured window."""
+    body = _get("esearch.fcgi", {"db": "pubmed", "term": term, "retmode": "json", "datetype": "edat",
+                                 "reldate": str(cfg.days)}, cfg.email)
+    return json.loads(body)["esearchresult"]["idlist"]
+
+
 def fetch_papers(pmids: list[str], cfg: PubMedConfig) -> list[Paper]:
     if not pmids:
         return []
@@ -203,6 +212,34 @@ def classify_design(pub_types: list[str], title: str) -> str:
     return "other"
 
 
+# CommentsCorrections RefType -> notice name, matching the PubMed connector's wording.
+NOTICE_TYPES = {
+    "RetractionIn": "retraction",
+    "ExpressionOfConcernIn": "expression of concern",
+}
+MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
+
+
+def iso_date(year: str, month: str = "", day: str = "") -> str:
+    """Join PubMed date parts; months come as "Dec" or "12"."""
+    number = int(month) if month.isdigit() else MONTHS.get(month[:3].lower(), 0)
+    parts = [year]
+    if year and number:
+        parts.append(f"{number:02d}")
+        if day.isdigit():
+            parts.append(f"{int(day):02d}")
+    return "-".join(parts)
+
+
+def _published(article: ET.Element) -> str:
+    for path in ("ArticleDate", "Journal/JournalIssue/PubDate"):
+        el = article.find(path)
+        if el is not None and _text(el.find("Year")):
+            return iso_date(*(_text(el.find(tag)) for tag in ("Year", "Month", "Day")))
+    return ""
+
+
 def parse_pubmed_xml(body: bytes) -> list[Paper]:
     root = ET.fromstring(body)
     papers: list[Paper] = []
@@ -232,6 +269,9 @@ def parse_pubmed_xml(body: bytes) -> list[Paper]:
 
         pub_types = [_text(p) for p in article.findall("PublicationTypeList/PublicationType")]
 
+        notices = [NOTICE_TYPES[c.get("RefType")] for c in cit.findall("CommentsCorrectionsList/CommentsCorrections")
+                   if c.get("RefType") in NOTICE_TYPES]
+
         doi = pmcid = ""
         for aid in art.findall("PubmedData/ArticleIdList/ArticleId"):
             if aid.get("IdType") == "doi":
@@ -251,6 +291,8 @@ def parse_pubmed_xml(body: bytes) -> list[Paper]:
                 pmcid=pmcid,
                 pub_types=pub_types,
                 design=classify_design(pub_types, title),
+                published=_published(article) or year,
+                notices=notices,
             )
         )
     return papers

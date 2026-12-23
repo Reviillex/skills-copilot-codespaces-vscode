@@ -1,4 +1,4 @@
-"""Command line: discover -> draft (+check +review) -> edit JSON by hand -> check -> render.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
+"""Command line: discover or scout -> draft (+check +review) -> edit JSON by hand -> check -> render.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .checks import check_carousel, check_freeform, has_errors
 from .config import Config, load_config
-from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, search
+from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, find_recent, search
 from .schema import Carousel, FreeformCarousel, Review
 
 
@@ -89,6 +89,68 @@ def cmd_discover(args: argparse.Namespace, cfg: Config) -> int:
     for p in papers:
         print(f"{p.pmid:<10} {p.design:<18} {'yes' if p.pmcid else '-':<3} {p.journal[:24]:<24} {p.title[:90]}")
     print(f"\nSaved to {out}. Next: carousel draft <PMID>")
+    return 0
+
+
+def cmd_scout(args: argparse.Namespace, cfg: Config) -> int:
+    """Rank new articles and save the best to output/<date>/articles.json."""
+    from . import scout
+    from .connector import connector_queries, load_records
+    from .history import load_posted, posted_path
+
+    if args.days:
+        cfg.pubmed.days = args.days
+    if args.query:
+        cfg.pubmed.query = args.query
+    if args.print_queries:
+        since = args.date - dt.timedelta(days=cfg.pubmed.days)
+        print(json.dumps({"date_from": f"{since:%Y/%m/%d}", "date_to": f"{args.date:%Y/%m/%d}", "datetype": "edat",
+                          "queries": connector_queries(cfg.pubmed)}, indent=2))
+        return 0
+
+    history = posted_path(cfg, args.posted)
+    try:
+        posted = load_posted(history)
+        leads = scout.load_leads(args.web) if args.web else []
+        judgments = scout.load_judgments(args.judgments) if args.judgments else {}
+        skipped: list[scout.Skipped] = []
+        if args.records:
+            papers = load_records(args.records)
+            if args.pmids:
+                wanted = [p.strip() for p in args.pmids.split(",") if p.strip()]
+                found = {p.pmid for p in papers}
+                skipped += [scout.Skipped(pmid=p, reason="no PubMed record supplied") for p in wanted if p not in found]
+                papers = [p for p in papers if p.pmid in wanted or any(lead.matches(p) for lead in leads)]
+            source = "PubMed connector"
+        else:
+            pmids = args.pmids.split(",") if args.pmids else search(cfg.pubmed)
+            for lead in leads:
+                pmids += find_recent(lead.pubmed_term(), cfg.pubmed)
+            papers = fetch_papers(list(dict.fromkeys(p.strip() for p in pmids if p.strip())), cfg.pubmed)
+            source = "PubMed E-utilities"
+    except urllib.error.URLError as e:
+        print(f"PubMed request failed: {e.reason}\nWithout API access, pass PubMed connector output with --records.")
+        return 1
+    except (OSError, ValueError) as e:
+        print(f"Could not read the scout inputs: {e}")
+        return 1
+
+    if not history.exists():
+        print(f"Note: no posting history at {history}, so nothing is skipped as already posted.")
+    result = scout.rank(papers, cfg, args.date, source, posted, leads, judgments, skipped)
+    folder = cfg.output_dir / f"{args.date:%Y-%m-%d}"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "articles.json"
+    out.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    for a in result.articles:
+        s = a.scores
+        print(f"{a.rank}. {s.total:.2f} (relevance {s.relevance}, evidence {s.evidence}, audience {s.audience}) "
+              f"{a.design:<17} PMID {a.pmid}  {a.title[:80]}")
+    print(f"\n{result.considered} considered, {len(result.skipped)} skipped. Saved to {out}")
+    if not result.articles:
+        print("No usable article. Try --days 14 or widen topics in carousel.toml.")
+        return 1
     return 0
 
 
@@ -331,6 +393,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--days", type=int, default=0)
     p.add_argument("--query", default="", help="custom PubMed terms; replaces topics and journals")
     p.set_defaults(func=cmd_discover)
+
+    p = sub.add_parser("scout", help="score new articles and save the best to output/<date>/articles.json")
+    p.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today(), help="YYYY-MM-DD (default: today)")
+    p.add_argument("--days", type=int, default=0)
+    p.add_argument("--query", default="", help="custom PubMed terms; replaces topics and journals")
+    p.add_argument("--print-queries", action="store_true", help="print searches for the PubMed connector and exit")
+    p.add_argument("--records", type=Path, nargs="+", help="PubMed connector output (files or folders), not the API")
+    p.add_argument("--pmids", default="", help="comma-separated PMIDs to consider")
+    p.add_argument("--web", type=Path, help="JSON list of web search leads: url, title, and doi or pmid")
+    p.add_argument("--judgments", type=Path, help="JSON list of pmid, relevance, audience, reason")
+    p.add_argument("--posted", type=Path, default=None, help="posting history CSV; overrides carousel.toml")
+    p.set_defaults(func=cmd_scout)
 
     p = sub.add_parser("draft", help="fetch a paper and draft, check and review a carousel")
     p.add_argument("pmid")
