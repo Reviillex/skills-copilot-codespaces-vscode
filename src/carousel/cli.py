@@ -1,4 +1,4 @@
-"""Command line: discover -> draft (+check +review) -> edit JSON by hand -> check -> render.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
+"""Command line: discover -> draft (+check +review) -> edit JSON by hand -> check -> render -> approve -> publish.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
 
 from __future__ import annotations
 
@@ -167,7 +167,7 @@ def cmd_render(args: argparse.Namespace, cfg: Config) -> int:
         print("\nRendering blocked by errors above. Fix carousel.json or pass --force.")
         return 1
     paper, carousel = _load(args.folder)
-    paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme)
+    paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme, fmt=args.format)
     print(f"\n{len(paths)} slides + caption.txt in {args.folder / 'slides'}")
     return 0
 
@@ -180,7 +180,7 @@ def cmd_freeform(args: argparse.Namespace, cfg: Config) -> int:
     issues = check_freeform(spec, cfg.writing)
     print("\n".join(str(i) for i in issues) or "No issues.")
     out = args.out or cfg.output_dir / args.spec.parent.name
-    paths = render_freeform(spec, args.spec.parent, cfg, out, theme=args.theme)
+    paths = render_freeform(spec, args.spec.parent, cfg, out, theme=args.theme, fmt=args.format)
     print(f"\n{len(paths)} slides rendered to {out}")
     return 0
 
@@ -322,6 +322,45 @@ def cmd_imagine(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_approve(args: argparse.Namespace, cfg: Config) -> int:
+    """Show what would be posted, then record the person's approval of exactly that version."""
+    from .publish import PublishError, load_post, write_approval
+
+    try:
+        post = load_post(args.folder)
+        print(f"{len(post.slides)} slides in {args.folder / 'slides'}\n\n{post.caption}\n\nDigest: {post.digest[:12]}")
+        if post.paper and (args.folder / "carousel.json").exists():
+            _, carousel = _load(args.folder)
+            errors = [i for i in check_carousel(carousel, post.paper, cfg.writing) if i.level == "error"]
+            if errors:
+                print("\nWARNING, evidence checks fail:\n" + "\n".join(str(i) for i in errors))
+        digest = args.digest
+        if not digest:
+            if not sys.stdin.isatty():
+                print(f"\nNot approved yet. To approve this version: carousel approve {args.folder} --digest {post.digest[:12]}")
+                return 1
+            if input("\nType 'approve' to approve these slides and this caption: ").strip().lower() != "approve":
+                print("Not approved.")
+                return 1
+            digest = post.digest
+        print(f"Approved: {write_approval(post, digest)}. Next: carousel publish {args.folder}")
+    except PublishError as e:
+        print(f"Stopped: {e}")
+        return 1
+    return 0
+
+
+def cmd_publish(args: argparse.Namespace, cfg: Config) -> int:
+    from .publish import PublishError, publish
+
+    try:
+        print(publish(args.folder, cfg, live=args.live))
+    except PublishError as e:
+        print(f"Stopped: {e}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carousel", description=__doc__)
     parser.add_argument("--config", type=Path, default=None, help="path to carousel.toml")
@@ -348,16 +387,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("folder", type=Path)
     p.set_defaults(func=cmd_review)
 
-    p = sub.add_parser("render", help="render PNG slides and caption.txt")
+    p = sub.add_parser("render", help="render slides and caption.txt")
     p.add_argument("folder", type=Path)
     p.add_argument("--force", action="store_true", help="render despite check errors")
     p.add_argument("--theme", default=None, help="override [brand] theme, e.g. clinical or noir")
+    p.add_argument("--format", choices=["png", "jpeg"], default="png", help="publishing needs jpeg")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("approve", help="show the final slides and caption and record your approval of them")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--digest", default="", help="approve without a prompt: the digest shown for the version you reviewed")
+    p.set_defaults(func=cmd_approve)
+
+    p = sub.add_parser("publish", help="post an approved folder to Instagram (dry run unless --live)")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--live", action="store_true", help="really post to Instagram")
+    p.set_defaults(func=cmd_publish)
 
     p = sub.add_parser("freeform", help="render a hand-written carousel spec (no paper, no evidence checks)")
     p.add_argument("spec", type=Path, help="carousel.json in the FreeformCarousel shape")
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--theme", default=None, help="override the spec's theme")
+    p.add_argument("--format", choices=["png", "jpeg"], default="png", help="publishing needs jpeg")
     p.set_defaults(func=cmd_freeform)
 
     p = sub.add_parser("yt-scan", help="YouTube demand report: numbers, comments, Gemini briefs, Claude analysis")

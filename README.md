@@ -1,12 +1,12 @@
 # Carousel pipeline
 
-Turns one PubMed paper into an Instagram carousel (1080 × 1350 PNG slides + caption) in Bahasa Indonesia, for a general audience. Built for two posts a week, with a doctor reviewing every draft before it is published.
+Turns one PubMed paper into an Instagram carousel (1080 × 1350 PNG or JPEG slides + caption) in Bahasa Indonesia, for a general audience. Built for two posts a week, with a doctor reviewing every draft before it is published.
 
-This is a pipeline that runs fixed steps in order, not an autonomous agent. Every step is fixed except the drafting, and nothing is posted automatically.
+This is a pipeline that runs fixed steps in order, not an autonomous agent. Every step is fixed except the drafting, and nothing is posted without your explicit approval.
 
 ```
-discover ──► draft ──► check ──► review ──► (you edit carousel.json) ──► check ──► render ──► post manually
- PubMed      Claude    rules      Claude                                  rules     Chromium
+discover ──► draft ──► check ──► review ──► (you edit carousel.json) ──► check ──► render ──► approve ──► publish
+ PubMed      Claude    rules      Claude                                  rules     Chromium     you       Instagram
 ```
 
 ## What protects accuracy
@@ -46,8 +46,13 @@ carousel draft 12345678            # fetch paper (PMC full text if open access),
 #   read output/<date>-pmid12345678/review.md and check.txt, edit carousel.json
 carousel check output/<date>-pmid12345678
 carousel render output/<date>-pmid12345678
-#   post slides/*.png and slides/caption.txt on Instagram
+#   post slides/*.png and slides/caption.txt by hand, or through the API:
+carousel render output/<date>-pmid12345678 --format jpeg
+carousel approve output/<date>-pmid12345678
+carousel publish output/<date>-pmid12345678          # dry run; add --live to post
 ```
+
+The API route needs a one-time setup: [docs/instagram-setup.md](docs/instagram-setup.md).
 
 Other commands: `carousel review <folder>` re-runs the fact-check after large edits; `carousel draft <pmid> --abstract-only` skips the full text; `carousel render <folder> --force` renders despite errors (not recommended).
 
@@ -60,7 +65,9 @@ Other commands: `carousel review <folder>` re-runs the fact-check after large ed
 | `check.txt` | Deterministic check results |
 | `review.md`, `review.json` | Fact-check verdict per slide, suggested fixes, omitted points |
 | `usage.json` | Tokens and estimated cost per call |
-| `slides/slide-NN.png`, `slides/caption.txt` | What you post |
+| `slides/slide-NN.png` or `.jpg`, `slides/caption.txt` | What you post |
+| `approval.json` | Your approval, tied to the exact slides and caption |
+| `publish.json` | State of the Instagram post; prevents posting twice |
 
 ## Themes and free-form carousels
 

@@ -27,5 +27,6 @@ Thumbs.db
 
 # Carousel pipeline output (drafts, rendered slides) and packaging metadata
 output/
+posted.csv
 *.egg-info/
 .pytest_cache/
