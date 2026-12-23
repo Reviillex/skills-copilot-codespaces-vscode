@@ -7,7 +7,8 @@ import pytest
 from carousel.pubmed import Paper
 from carousel.schema import Carousel
 
-FIXTURES = Path(__file__).parent / "fixtures"
+ROOT = Path(__file__).parent.parent
+FIXTURES = ROOT / "tests" / "fixtures"
 
 
 @pytest.fixture

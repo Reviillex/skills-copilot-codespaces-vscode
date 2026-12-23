@@ -13,7 +13,6 @@ API facts and the owner's setup steps: docs/instagram-setup.md
 from __future__ import annotations
 
 import base64
-import csv
 import datetime as dt
 import hashlib
 import json
@@ -28,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config, InstagramConfig
+from .history import append_posted, load_posted, posted_path
 from .pubmed import Paper
 
 GRAPH = "https://graph.instagram.com"
@@ -41,7 +41,6 @@ MAX_HASHTAGS = 30
 MAX_MENTIONS = 20
 POLL_SECONDS = 60  # Meta: about once a minute, for no more than five minutes
 POLL_TRIES = 6
-POSTED_COLUMNS = ["date", "pmid", "doi", "title", "permalink"]
 
 
 class PublishError(RuntimeError):
@@ -144,42 +143,6 @@ def require_approval(post: Post) -> None:
         raise PublishError(f"Not approved. Review the slides, then run: carousel approve {post.folder}")
     if _read(path).get("digest") != post.digest:
         raise PublishError("The slides or caption changed after approval. Review and approve again.")
-
-
-# --------------------------------------------------------------------------- posted.csv
-
-
-def posted_path() -> Path:
-    return Path(os.environ.get("CAROUSEL_POSTED") or "posted.csv")
-
-
-def find_posted(path: Path, paper: Paper | None) -> dict | None:
-    if paper is None or not path.exists():
-        return None
-    with path.open(encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
-            same_doi = paper.doi and (row.get("doi") or "").strip().lower() == paper.doi.lower()
-            if (row.get("pmid") or "").strip() == paper.pmid or same_doi:
-                return row
-    return None
-
-
-def append_posted(path: Path, row: dict[str, str]) -> None:
-    """Append by column name, so extra columns in an existing file are left blank, not shifted."""
-    columns = POSTED_COLUMNS
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if text.strip():
-        columns = next(csv.reader(text.splitlines()))
-        if missing := {"pmid", "doi"} - set(columns):
-            raise PublishError(f"{path} has no column {sorted(missing)}; fix its header, then rerun.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="") as f:
-        if text and not text.endswith("\n"):
-            f.write("\n")
-        writer = csv.DictWriter(f, columns, extrasaction="ignore", lineterminator="\n")
-        if not text.strip():
-            writer.writeheader()
-        writer.writerow(row)
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -346,14 +309,18 @@ def publish(folder: Path, cfg: Config, live: bool = False) -> str:
     ig = cfg.instagram
     state_path = folder / "publish.json"
     state = _read(state_path) if state_path.exists() else {}
-    posted = posted_path()
+    posted = posted_path(cfg)
 
     if state.get("media") is not None:  # posted earlier; at most the CSV row is missing
         if live and not state.get("recorded"):
             _record(post, state, state_path, posted)
         return f"Already posted: {state['media'].get('permalink') or 'link unknown'}"
-    if not state and (row := find_posted(posted, post.paper)):
-        raise PublishError(f"This paper is already in {posted} ({row.get('permalink') or row.get('date')}).")
+    try:
+        history = load_posted(posted)
+    except ValueError as e:  # find a damaged history now, not after the post is live
+        raise PublishError(str(e)) from None
+    if not state and post.paper and post.paper in history:
+        raise PublishError(f"This paper is already in {posted}.")
 
     if not live:
         host = ig.image_base_url or (f"github.com/{ig.media_repo}, branch {ig.media_branch}" if ig.media_repo else
@@ -416,15 +383,18 @@ def _finish(api: Instagram, user_id: str, post: Post, state: dict, state_path: P
     state = {**state, "posted_at": _now(), "media": {"id": media.get("id", ""), "permalink": media.get("permalink", "")}}
     _save(state_path, state)
     _record(post, state, state_path, posted)
-    return f"Posted: {state['media']['permalink'] or 'link unknown'}\nRecorded in {posted}"
+    return f"Posted: {state['media']['permalink'] or 'link unknown'}"
 
 
 def _record(post: Post, state: dict, state_path: Path, posted: Path) -> None:
-    paper = post.paper
-    append_posted(posted, {
-        "date": state["posted_at"][:10], "pmid": paper.pmid if paper else "", "doi": paper.doi if paper else "",
-        "title": paper.title if paper else post.folder.name, "permalink": state["media"]["permalink"],
-    })
+    if post.paper is None:  # free-form carousel: history tracks papers only
+        return
+    try:
+        append_posted(posted, posted_at=state["posted_at"], pmid=post.paper.pmid, doi=post.paper.doi,
+                      title=post.paper.title, media_id=state["media"]["id"], permalink=state["media"]["permalink"])
+    except (ValueError, OSError) as e:
+        raise PublishError(f"Posted to Instagram, but {posted} was not updated: {e}. "
+                           "Fix the file, then rerun: it only adds the missing row.") from None
     _save(state_path, {**state, "recorded": True})
 
 

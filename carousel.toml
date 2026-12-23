@@ -43,6 +43,16 @@ topics = [
   "body weight", "hydration", "sunlight",
 ]
 
+[scoring]                     # `carousel scout`: weights for the 1-5 scores
+relevance = 1.0
+evidence = 1.0
+audience = 1.0
+top = 3                       # articles saved to output/<date>/articles.json
+small_sample = 50             # smaller trials and cohorts lose one evidence point
+
+[history]
+posted = "posted.csv"         # gitignored: this repository is public. CAROUSEL_POSTED overrides it
+
 [youtube]                     # needs YOUTUBE_API_KEY (YouTube Data API v3)
 region = "ID"
 language = "id"

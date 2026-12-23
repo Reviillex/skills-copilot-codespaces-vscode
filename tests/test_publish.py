@@ -229,7 +229,7 @@ def test_live_posts_once_and_records_it(folder, server, capsys):
     assert parent["media_type"] == "CAROUSEL" and parent["children"] == "c1,c2,c3"
     assert parent["caption"].startswith("Judul\n\nSumber")
     [row] = rows(folder)
-    assert row["pmid"] == "00000000" and row["permalink"] == "https://ig/p/1"
+    assert (row["pmid"], row["media_id"], row["permalink"]) == ("00000000", "m1", "https://ig/p/1")
 
     assert cli.main(["publish", str(folder), "--live"]) == 0  # rerun
     assert "Already posted" in capsys.readouterr().out
@@ -278,7 +278,8 @@ def test_missing_token(folder, server, monkeypatch, capsys):
 
 
 def test_paper_already_in_history(folder, server, capsys):
-    (folder.parent.parent / "posted.csv").write_text("date,pmid,doi\n2026-01-01,00000000,\n")
+    (folder.parent.parent / "posted.csv").write_text(
+        "posted_at,pmid,doi,title,media_id,permalink\n2026-01-01,00000000,,x,1,y\n")
     approve(folder)
     assert cli.main(["publish", str(folder), "--live"]) == 1
     assert "already in posted.csv" in capsys.readouterr().out
@@ -326,19 +327,29 @@ def test_retry_after_failure_reuses_the_same_container(folder, server):
     assert len(server.containers) == 4 and len(rows(folder)) == 1
 
 
-def test_failed_history_write_is_repaired_without_posting_again(folder, server, capsys):
-    history = folder.parent.parent / "posted.csv"
-    history.write_text("wrong,header\n")
+def test_damaged_history_stops_before_posting(folder, server, capsys):
+    (folder.parent.parent / "posted.csv").write_text("wrong,header\n")
     approve(folder)
-    # The duplicate check reads the file first and finds nothing; the append then refuses the header.
     assert cli.main(["publish", str(folder), "--live"]) == 1
-    history.unlink()
+    assert "expected the columns" in capsys.readouterr().out
+    assert server.calls == []
+
+
+def test_failed_history_write_is_repaired_without_posting_again(folder, server, monkeypatch, capsys):
+    def disk_full(*args, **kwargs):
+        raise OSError("disk full")
+
+    approve(folder)
+    with monkeypatch.context() as m:
+        m.setattr(publish, "append_posted", disk_full)
+        assert cli.main(["publish", str(folder), "--live"]) == 1
+    assert "Posted to Instagram, but" in capsys.readouterr().out and rows(folder) == []
     assert cli.main(["publish", str(folder), "--live"]) == 0
     assert server.count("POST", "media_publish") == 1 and len(rows(folder)) == 1
 
 
-def test_history_keeps_extra_columns_aligned(tmp_path):
-    path = tmp_path / "posted.csv"
-    path.write_text("pmid,score,doi,title\n1,5,x,old")  # no newline at the end
-    publish.append_posted(path, {"date": "d", "pmid": "2", "doi": "y", "title": "a, b", "permalink": "p"})
-    assert list(csv.reader(path.open()))[1:] == [["1", "5", "x", "old"], ["2", "", "y", "a, b"]]
+def test_freeform_carousel_posts_without_a_history_row(folder, server):
+    (folder / "paper.json").unlink()
+    approve(folder)
+    assert cli.main(["publish", str(folder), "--live"]) == 0
+    assert server.count("POST", "media_publish") == 1 and rows(folder) == []
