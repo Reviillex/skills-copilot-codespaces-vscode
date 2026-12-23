@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .checks import check_carousel, check_freeform, has_errors
 from .config import Config, load_config
+from .gate import gate_issues, stamp
 from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, search
 from .schema import Carousel, FreeformCarousel, Review
 
@@ -125,6 +126,7 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
         _run_checks(folder, cfg)
 
         if not args.no_review:
+            stamp(folder)
             review, usage = review_carousel(client, cfg, paper, carousel)
             (folder / "review.json").write_text(review.model_dump_json(indent=2), encoding="utf-8")
             (folder / "review.md").write_text(_review_markdown(review, carousel), encoding="utf-8")
@@ -141,6 +143,64 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_import_source(args: argparse.Namespace, cfg: Config) -> int:
+    """Write paper.json from saved PubMed connector results: no network, no API key."""
+    from .connector import load_records
+    from .source import saved_full_text
+
+    if (args.out / "carousel.json").exists() and not args.overwrite:
+        print(f"{args.out}/carousel.json exists (maybe with your edits). Use --overwrite to replace its source.")
+        return 1
+    paths = args.records or [cfg.output_dir / "pubmed-records"]
+    missing = [str(p) for p in paths if not p.exists()]
+    if missing:
+        print(f"Not found: {', '.join(missing)}. Fetch the paper with the PubMed connector first.")
+        return 1
+    papers = [paper for path in paths for paper in load_records(path) if paper.pmid == args.pmid]
+    if not papers:
+        print(f"No saved metadata for PMID {args.pmid}. Fetch it with the PubMed connector first.")
+        return 1
+    paper = papers[-1]
+    if not args.abstract_only:
+        paper.full_text = saved_full_text(args.pmid, paths)
+    if not (paper.abstract or paper.full_text):
+        print(f"PMID {args.pmid} has neither abstract nor full text; there is nothing to check claims against.")
+        return 1
+    args.out.mkdir(parents=True, exist_ok=True)
+    paper.save(args.out / "paper.json")
+    scope = "full text" if paper.full_text else "abstract only"
+    print(f"Paper: {paper.short_citation} | {paper.design} | {scope}\nSaved {args.out / 'paper.json'}")
+    return 0
+
+
+def cmd_prompt(args: argparse.Namespace, cfg: Config) -> int:
+    """Print the exact request `draft` or `review` would send, for an agent to answer without an API key."""
+    from .llm import draft_request, review_request
+
+    if args.step == "draft":
+        system, user = draft_request(cfg, Paper.load(args.folder / "paper.json"))
+        target, schema = "carousel.json", Carousel.model_json_schema()
+    else:
+        paper, carousel = _load(args.folder)
+        system, user = review_request(paper, carousel)
+        target, schema = "review.json", Review.model_json_schema()
+        stamp(args.folder)
+    print(f"{system}\n\n{user}\n\n<output_schema file=\"{target}\">\n"
+          f"{json.dumps(schema, ensure_ascii=False)}\n</output_schema>")
+    return 0
+
+
+def _run_gate(folder: Path) -> bool:
+    issues = gate_issues(folder)
+    print("\n".join(str(i) for i in issues) or "Fact-check gate passed: every slide and the caption are supported.")
+    return not issues
+
+
+def cmd_gate(args: argparse.Namespace, cfg: Config) -> int:
+    ok = _run_checks(args.folder, cfg)
+    return 0 if _run_gate(args.folder) and ok else 1
+
+
 def cmd_check(args: argparse.Namespace, cfg: Config) -> int:
     return 0 if _run_checks(args.folder, cfg) else 1
 
@@ -152,6 +212,7 @@ def cmd_review(args: argparse.Namespace, cfg: Config) -> int:
 
     _warn_if_no_credentials()
     paper, carousel = _load(args.folder)
+    stamp(args.folder)
     review, usage = review_carousel(anthropic.Anthropic(), cfg, paper, carousel)
     (args.folder / "review.json").write_text(review.model_dump_json(indent=2), encoding="utf-8")
     (args.folder / "review.md").write_text(_review_markdown(review, carousel), encoding="utf-8")
@@ -165,6 +226,9 @@ def cmd_render(args: argparse.Namespace, cfg: Config) -> int:
 
     if not _run_checks(args.folder, cfg) and not args.force:
         print("\nRendering blocked by errors above. Fix carousel.json or pass --force.")
+        return 1
+    if args.require_review and not _run_gate(args.folder):
+        print("\nRendering blocked by the fact-check above.")
         return 1
     paper, carousel = _load(args.folder)
     paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme)
@@ -340,6 +404,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--overwrite", action="store_true")
     p.set_defaults(func=cmd_draft)
 
+    p = sub.add_parser("import-source", help="paper.json from saved PubMed connector results (no network)")
+    p.add_argument("pmid")
+    p.add_argument("--out", type=Path, required=True, help="draft folder")
+    p.add_argument("--records", type=Path, action="append",
+                   help="saved connector file or folder, repeatable (default: <output_dir>/pubmed-records)")
+    p.add_argument("--abstract-only", action="store_true")
+    p.add_argument("--overwrite", action="store_true")
+    p.set_defaults(func=cmd_import_source)
+
+    p = sub.add_parser("prompt", help="print the draft or review request for an agent to answer (no API key)")
+    p.add_argument("step", choices=["draft", "review"])
+    p.add_argument("folder", type=Path)
+    p.set_defaults(func=cmd_prompt)
+
+    p = sub.add_parser("gate", help="fail unless checks pass and every slide has a current, supported fact-check")
+    p.add_argument("folder", type=Path)
+    p.set_defaults(func=cmd_gate)
+
     p = sub.add_parser("check", help="re-run deterministic checks after editing carousel.json")
     p.add_argument("folder", type=Path)
     p.set_defaults(func=cmd_check)
@@ -351,6 +433,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("render", help="render PNG slides and caption.txt")
     p.add_argument("folder", type=Path)
     p.add_argument("--force", action="store_true", help="render despite check errors")
+    p.add_argument("--require-review", action="store_true",
+                   help="also require the fact-check gate; --force does not skip it")
     p.add_argument("--theme", default=None, help="override [brand] theme, e.g. clinical or noir")
     p.set_defaults(func=cmd_render)
 

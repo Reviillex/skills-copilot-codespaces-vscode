@@ -88,7 +88,8 @@ def _call(client: anthropic.Anthropic, cfg: Config, system: str, user: str, outp
     return parsed, _usage(response)
 
 
-def draft_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper) -> tuple[Carousel, dict]:
+def draft_request(cfg: Config, paper: Paper) -> tuple[str, str]:
+    """(system, user) messages for the draft; also printed by `carousel prompt draft`."""
     w = cfg.writing
     system = _prompt(
         "draft_system.md",
@@ -99,11 +100,16 @@ def draft_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper) -> tu
         max_body_words=w.max_body_words,
         max_hashtags=w.max_hashtags,
     )
-    user = _paper_block(paper) + "\n\nDraft the carousel for this paper."
+    return system, _paper_block(paper) + "\n\nDraft the carousel for this paper."
+
+
+def draft_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper) -> tuple[Carousel, dict]:
+    system, user = draft_request(cfg, paper)
     return _call(client, cfg, system, user, Carousel)
 
 
-def review_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper, carousel: Carousel) -> tuple[Review, dict]:
+def review_request(paper: Paper, carousel: Carousel) -> tuple[str, str]:
+    """(system, user) messages for the fact-check; also printed by `carousel prompt review`."""
     system = _prompt("review_system.md")
     # The drafter's quotes are left out on purpose: the reviewer checks the
     # Indonesian text against the whole source, not against the drafter's picks.
@@ -117,6 +123,11 @@ def review_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper, caro
         + f"\n\n<carousel_draft>\n{json.dumps(draft, ensure_ascii=False, indent=2)}\n</carousel_draft>"
         + "\n\nReview this draft against the source."
     )
+    return system, user
+
+
+def review_carousel(client: anthropic.Anthropic, cfg: Config, paper: Paper, carousel: Carousel) -> tuple[Review, dict]:
+    system, user = review_request(paper, carousel)
     return _call(client, cfg, system, user, Review)
 
 
