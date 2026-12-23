@@ -49,6 +49,33 @@ carousel render output/<date>-pmid12345678
 #   post slides/*.png and slides/caption.txt on Instagram
 ```
 
+### Daily shortlist: `carousel scout`
+
+`carousel scout` finds the last 7 days of papers, scores each 1 to 5 and saves the top 3 to `output/<date>/articles.json`, with DOI, abstract and key numbers.
+
+| Score | Set by |
+|---|---|
+| Evidence | Always code: meta-analysis 5, systematic review or RCT 4, cohort 3, case-control or cross-sectional 2, other 1. A pilot, or a sample below `small_sample`, loses one point each |
+| Relevance, audience interest | Code (topic words, technical titles, web leads), unless `--judgments` supplies a judgment with a reason. `basis` in the output says which |
+
+The total is a weighted mean; the weights are under `[scoring]` in `carousel.toml`.
+
+Skipped, with the reason listed in the file: retracted papers, expressions of concern, papers in `posted.csv`, protocols, and papers without an abstract or DOI. "No notice found" means PubMed carried no notice on that day. It does not prove a paper is sound, and PubMed can lag behind the journal.
+
+**Web search.** An agent or a person saves leads as JSON (`url`, `title`, and `doi` or `pmid`) and passes `--web leads.json`. A lead only counts if PubMed added the paper within the window; its text always comes from PubMed, never from the web page.
+
+**Posting history.** `posted.csv` has the columns in `posted.example.csv`. It is gitignored because this repository is public; set `CAROUSEL_POSTED` or `[history] posted` to keep it elsewhere.
+
+**Without NCBI access.** Where the network blocks `eutils.ncbi.nlm.nih.gov`, use the PubMed connector in Claude:
+
+```bash
+carousel scout --date 2026-12-23 --print-queries    # searches that fit the connector's 20-operator limit
+#   run them with search_articles, then save the get_article_metadata output, unedited, to output/pubmed-records/
+carousel scout --date 2026-12-23 --records output/pubmed-records --pmids <ids found>
+```
+
+The abstracts are only as faithful as that saved file, so save the output as returned. The API route has no such step.
+
 Other commands: `carousel review <folder>` re-runs the fact-check after large edits; `carousel draft <pmid> --abstract-only` skips the full text; `carousel render <folder> --force` renders despite errors (not recommended).
 
 ### Output folder
