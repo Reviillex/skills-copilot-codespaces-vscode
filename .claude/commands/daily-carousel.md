@@ -9,11 +9,11 @@ Run the four agents in order, one at a time. Each works from files, so pass path
 
 0. If `carousel --help` fails, run `pip install -e .`. If `<folder>/carousel.json` already exists for this date, someone may have edited it: continue from it, do not overwrite it.
 1. **article-scout** with the date. It writes `output/<date>/articles.json`. If no article is usable, report that and stop.
-2. Take the first article (or the given PMID, which must still be in `articles.json`). Run `carousel import-source <PMID> --out <folder> --records <saved metadata> --records <saved full text>`; without `--records` it reads `output/pubmed-records/`. Then **slide-writer** with the folder.
+2. Take the first article (or the given PMID, which must still be in `articles.json`). Run `carousel import-source <PMID> --out <folder>`; if the scout used the connector, add `--records <saved metadata> --full-text <saved full text>`, or `--abstract-only` if there is no full text. Then **slide-writer** with the folder.
 3. **fact-checker** with the folder. Do not tell it what the writer said. If it blocks, send the folder back to **slide-writer**, then to a new **fact-checker**, at most twice. If it still blocks, try the next article in `articles.json` once; if that also blocks, report the open problems and stop.
 4. **designer** with the folder. If it asks for shorter text, that is an edit: slide-writer, fact-checker, designer again.
 5. Keep the draft: output/ is not in git, and this repository is public, so never commit it. If `/mnt/project-files/` exists, copy the folder and `articles.json` to `/mnt/project-files/carousel/<date>/`. Otherwise say that the draft exists only on this machine.
-6. Run `carousel approve <folder>` with no other option. It prints a summary and a digest, and approves nothing.
+6. Run `carousel approve <folder>` with no other option. It prints a summary and a digest and approves nothing, so exit code 1 is the normal result here.
 
 Then **stop** and show the person:
 - the slides and the caption;

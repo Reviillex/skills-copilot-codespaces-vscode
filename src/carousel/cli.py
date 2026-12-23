@@ -1,4 +1,4 @@
-"""Command line: discover -> draft (+check +review) -> edit JSON by hand -> check -> render.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
+"""Command line: discover or scout -> draft (+check +review) -> edit JSON by hand -> check -> render -> approve -> publish.\n\nfreeform renders hand-written carousels (no paper) with the same themes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from .checks import check_carousel, check_freeform, has_errors
 from .config import Config, load_config
 from .gate import gate_issues, stamp
-from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, search
+from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, find_recent, search
 from .schema import Carousel, FreeformCarousel, Review
 
 
@@ -93,6 +93,68 @@ def cmd_discover(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_scout(args: argparse.Namespace, cfg: Config) -> int:
+    """Rank new articles and save the best to output/<date>/articles.json."""
+    from . import scout
+    from .connector import connector_queries, load_records
+    from .history import load_posted, posted_path
+
+    if args.days:
+        cfg.pubmed.days = args.days
+    if args.query:
+        cfg.pubmed.query = args.query
+    if args.print_queries:
+        since = args.date - dt.timedelta(days=cfg.pubmed.days)
+        print(json.dumps({"date_from": f"{since:%Y/%m/%d}", "date_to": f"{args.date:%Y/%m/%d}", "datetype": "edat",
+                          "queries": connector_queries(cfg.pubmed)}, indent=2))
+        return 0
+
+    history = posted_path(cfg, args.posted)
+    try:
+        posted = load_posted(history)
+        leads = scout.load_leads(args.web) if args.web else []
+        judgments = scout.load_judgments(args.judgments) if args.judgments else {}
+        skipped: list[scout.Skipped] = []
+        if args.records:
+            papers = load_records(args.records)
+            if args.pmids:
+                wanted = [p.strip() for p in args.pmids.split(",") if p.strip()]
+                found = {p.pmid for p in papers}
+                skipped += [scout.Skipped(pmid=p, reason="no PubMed record supplied") for p in wanted if p not in found]
+                papers = [p for p in papers if p.pmid in wanted or any(lead.matches(p) for lead in leads)]
+            source = "PubMed connector"
+        else:
+            pmids = args.pmids.split(",") if args.pmids else search(cfg.pubmed)
+            for lead in leads:
+                pmids += find_recent(lead.pubmed_term(), cfg.pubmed)
+            papers = fetch_papers(list(dict.fromkeys(p.strip() for p in pmids if p.strip())), cfg.pubmed)
+            source = "PubMed E-utilities"
+    except urllib.error.URLError as e:
+        print(f"PubMed request failed: {e.reason}\nWithout API access, pass PubMed connector output with --records.")
+        return 1
+    except (OSError, ValueError) as e:
+        print(f"Could not read the scout inputs: {e}")
+        return 1
+
+    if not history.exists():
+        print(f"Note: no posting history at {history}, so nothing is skipped as already posted.")
+    result = scout.rank(papers, cfg, args.date, source, posted, leads, judgments, skipped)
+    folder = cfg.output_dir / f"{args.date:%Y-%m-%d}"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "articles.json"
+    out.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    for a in result.articles:
+        s = a.scores
+        print(f"{a.rank}. {s.total:.2f} (relevance {s.relevance}, evidence {s.evidence}, audience {s.audience}) "
+              f"{a.design:<17} PMID {a.pmid}  {a.title[:80]}")
+    print(f"\n{result.considered} considered, {len(result.skipped)} skipped. Saved to {out}")
+    if not result.articles:
+        print("No usable article. Try --days 14 or widen topics in carousel.toml.")
+        return 1
+    return 0
+
+
 def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
     import anthropic
 
@@ -144,25 +206,29 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
 
 
 def cmd_import_source(args: argparse.Namespace, cfg: Config) -> int:
-    """Write paper.json from saved PubMed connector results: no network, no API key."""
+    """Write paper.json without drafting: from PubMed's API, or from saved connector results."""
     from .connector import load_records
     from .source import saved_full_text
 
     if (args.out / "carousel.json").exists() and not args.overwrite:
         print(f"{args.out}/carousel.json exists (maybe with your edits). Use --overwrite to replace its source.")
         return 1
-    paths = args.records or [cfg.output_dir / "pubmed-records"]
-    missing = [str(p) for p in paths if not p.exists()]
-    if missing:
-        print(f"Not found: {', '.join(missing)}. Fetch the paper with the PubMed connector first.")
+    try:
+        if args.records:
+            paper = next((p for p in load_records(args.records) if p.pmid == args.pmid), None)
+            if paper is None:
+                raise LookupError("not in the saved metadata")
+            if args.full_text and not args.abstract_only:
+                paper.full_text = saved_full_text(args.pmid, args.full_text)
+                if not paper.full_text:
+                    raise LookupError("not in the saved full text; pass --abstract-only to continue without it")
+        else:
+            paper = fetch_paper(args.pmid, cfg.pubmed, with_full_text=not args.abstract_only)
+    except (OSError, ValueError, LookupError) as e:  # URLError is an OSError
+        print(f"Could not import PMID {args.pmid}: {getattr(e, 'reason', e)}")
+        if not args.records:
+            print("Without API access, pass PubMed connector output with --records and --full-text.")
         return 1
-    papers = [paper for path in paths for paper in load_records(path) if paper.pmid == args.pmid]
-    if not papers:
-        print(f"No saved metadata for PMID {args.pmid}. Fetch it with the PubMed connector first.")
-        return 1
-    paper = papers[-1]
-    if not args.abstract_only:
-        paper.full_text = saved_full_text(args.pmid, paths)
     if not (paper.abstract or paper.full_text):
         print(f"PMID {args.pmid} has neither abstract nor full text; there is nothing to check claims against.")
         return 1
@@ -231,7 +297,7 @@ def cmd_render(args: argparse.Namespace, cfg: Config) -> int:
         print("\nRendering blocked by the fact-check above.")
         return 1
     paper, carousel = _load(args.folder)
-    paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme)
+    paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme, fmt=args.format)
     print(f"\n{len(paths)} slides + caption.txt in {args.folder / 'slides'}")
     return 0
 
@@ -244,7 +310,7 @@ def cmd_freeform(args: argparse.Namespace, cfg: Config) -> int:
     issues = check_freeform(spec, cfg.writing)
     print("\n".join(str(i) for i in issues) or "No issues.")
     out = args.out or cfg.output_dir / args.spec.parent.name
-    paths = render_freeform(spec, args.spec.parent, cfg, out, theme=args.theme)
+    paths = render_freeform(spec, args.spec.parent, cfg, out, theme=args.theme, fmt=args.format)
     print(f"\n{len(paths)} slides rendered to {out}")
     return 0
 
@@ -386,6 +452,45 @@ def cmd_imagine(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_approve(args: argparse.Namespace, cfg: Config) -> int:
+    """Show what would be posted, then record the person's approval of exactly that version."""
+    from .publish import PublishError, load_post, write_approval
+
+    try:
+        post = load_post(args.folder)
+        print(f"{len(post.slides)} slides in {args.folder / 'slides'}\n\n{post.caption}\n\nDigest: {post.digest[:12]}")
+        if post.paper and (args.folder / "carousel.json").exists():
+            _, carousel = _load(args.folder)
+            errors = [i for i in check_carousel(carousel, post.paper, cfg.writing) if i.level == "error"]
+            if errors:
+                print("\nWARNING, evidence checks fail:\n" + "\n".join(str(i) for i in errors))
+        digest = args.digest
+        if not digest:
+            if not sys.stdin.isatty():
+                print(f"\nNot approved yet. To approve this version: carousel approve {args.folder} --digest {post.digest[:12]}")
+                return 1
+            if input("\nType 'approve' to approve these slides and this caption: ").strip().lower() != "approve":
+                print("Not approved.")
+                return 1
+            digest = post.digest
+        print(f"Approved: {write_approval(post, digest)}. Next: carousel publish {args.folder}")
+    except PublishError as e:
+        print(f"Stopped: {e}")
+        return 1
+    return 0
+
+
+def cmd_publish(args: argparse.Namespace, cfg: Config) -> int:
+    from .publish import PublishError, publish
+
+    try:
+        print(publish(args.folder, cfg, live=args.live))
+    except PublishError as e:
+        print(f"Stopped: {e}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carousel", description=__doc__)
     parser.add_argument("--config", type=Path, default=None, help="path to carousel.toml")
@@ -396,6 +501,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--query", default="", help="custom PubMed terms; replaces topics and journals")
     p.set_defaults(func=cmd_discover)
 
+    p = sub.add_parser("scout", help="score new articles and save the best to output/<date>/articles.json")
+    p.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today(), help="YYYY-MM-DD (default: today)")
+    p.add_argument("--days", type=int, default=0)
+    p.add_argument("--query", default="", help="custom PubMed terms; replaces topics and journals")
+    p.add_argument("--print-queries", action="store_true", help="print searches for the PubMed connector and exit")
+    p.add_argument("--records", type=Path, nargs="+", help="PubMed connector output (files or folders), not the API")
+    p.add_argument("--pmids", default="", help="comma-separated PMIDs to consider")
+    p.add_argument("--web", type=Path, help="JSON list of web search leads: url, title, and doi or pmid")
+    p.add_argument("--judgments", type=Path, help="JSON list of pmid, relevance, audience, reason")
+    p.add_argument("--posted", type=Path, default=None, help="posting history CSV; overrides carousel.toml")
+    p.set_defaults(func=cmd_scout)
+
     p = sub.add_parser("draft", help="fetch a paper and draft, check and review a carousel")
     p.add_argument("pmid")
     p.add_argument("--out", type=Path, default=None)
@@ -404,11 +521,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--overwrite", action="store_true")
     p.set_defaults(func=cmd_draft)
 
-    p = sub.add_parser("import-source", help="paper.json from saved PubMed connector results (no network)")
+    p = sub.add_parser("import-source", help="write paper.json only (PubMed API or saved connector results)")
     p.add_argument("pmid")
     p.add_argument("--out", type=Path, required=True, help="draft folder")
-    p.add_argument("--records", type=Path, action="append",
-                   help="saved connector file or folder, repeatable (default: <output_dir>/pubmed-records)")
+    p.add_argument("--records", type=Path, nargs="+", help="saved get_article_metadata output, not the API")
+    p.add_argument("--full-text", type=Path, nargs="+", help="saved get_full_text_article output")
     p.add_argument("--abstract-only", action="store_true")
     p.add_argument("--overwrite", action="store_true")
     p.set_defaults(func=cmd_import_source)
@@ -430,18 +547,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("folder", type=Path)
     p.set_defaults(func=cmd_review)
 
-    p = sub.add_parser("render", help="render PNG slides and caption.txt")
+    p = sub.add_parser("render", help="render slides and caption.txt")
     p.add_argument("folder", type=Path)
     p.add_argument("--force", action="store_true", help="render despite check errors")
     p.add_argument("--require-review", action="store_true",
                    help="also require the fact-check gate; --force does not skip it")
     p.add_argument("--theme", default=None, help="override [brand] theme, e.g. clinical or noir")
+    p.add_argument("--format", choices=["png", "jpeg"], default="png", help="publishing needs jpeg")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("approve", help="show the final slides and caption and record your approval of them")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--digest", default="", help="approve without a prompt: the digest shown for the version you reviewed")
+    p.set_defaults(func=cmd_approve)
+
+    p = sub.add_parser("publish", help="post an approved folder to Instagram (dry run unless --live)")
+    p.add_argument("folder", type=Path)
+    p.add_argument("--live", action="store_true", help="really post to Instagram")
+    p.set_defaults(func=cmd_publish)
 
     p = sub.add_parser("freeform", help="render a hand-written carousel spec (no paper, no evidence checks)")
     p.add_argument("spec", type=Path, help="carousel.json in the FreeformCarousel shape")
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--theme", default=None, help="override the spec's theme")
+    p.add_argument("--format", choices=["png", "jpeg"], default="png", help="publishing needs jpeg")
     p.set_defaults(func=cmd_freeform)
 
     p = sub.add_parser("yt-scan", help="YouTube demand report: numbers, comments, Gemini briefs, Claude analysis")

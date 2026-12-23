@@ -43,6 +43,16 @@ topics = [
   "body weight", "hydration", "sunlight",
 ]
 
+[scoring]                     # `carousel scout`: weights for the 1-5 scores
+relevance = 1.0
+evidence = 1.0
+audience = 1.0
+top = 3                       # articles saved to output/<date>/articles.json
+small_sample = 50             # smaller trials and cohorts lose one evidence point
+
+[history]
+posted = "posted.csv"         # gitignored: this repository is public. CAROUSEL_POSTED overrides it
+
 [youtube]                     # needs YOUTUBE_API_KEY (YouTube Data API v3)
 region = "ID"
 language = "id"
@@ -54,3 +64,9 @@ summaries = 3                 # videos Gemini watches per scan; video tokens dom
 [gemini]                      # needs GEMINI_API_KEY; check ids with client.models.list()
 video_model = "gemini-3.5-flash"
 image_model = "gemini-3.1-flash-image"
+
+[instagram]                   # setup: docs/instagram-setup.md. Tokens go in environment variables, never here.
+api_version = "v27.0"
+media_repo = "Reviillex/skills-copilot-codespaces-vscode"  # must be public: Instagram downloads the slides from it
+media_branch = "carousel-media"
+image_base_url = ""           # set this instead if you host the slides yourself

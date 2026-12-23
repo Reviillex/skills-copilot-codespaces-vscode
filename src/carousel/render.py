@@ -1,4 +1,4 @@
-"""Render slides to 1080x1350 PNGs (Instagram 4:5) with Jinja2 + headless Chromium.
+"""Render slides to 1080x1350 PNGs or JPEGs (Instagram 4:5) with Jinja2 + headless Chromium.
 
 Two inputs share one template and one token-based theme system:
 - health carousels (Carousel + Paper), converted to RenderSlide by ``slides_from_paper``;
@@ -23,6 +23,8 @@ from .pubmed import Paper
 from .schema import Carousel, FreeformCarousel, RenderSlide
 
 WIDTH, HEIGHT = 1080, 1350
+FORMATS = {"png": ".png", "jpeg": ".jpg"}  # Instagram's API accepts JPEG only
+JPEG_QUALITY = 95
 DISCLAIMER = (
     "Konten ini untuk edukasi, bukan pengganti konsultasi dengan dokter. "
     "Hasil satu penelitian belum tentu berlaku untuk setiap orang."
@@ -135,18 +137,22 @@ def build_freeform_html(spec: FreeformCarousel, spec_dir: Path, cfg: Config, the
 # --------------------------------------------------------------------------- output
 
 
-def screenshot(html: str, out_dir: Path) -> list[Path]:
+def screenshot(html: str, out_dir: Path, fmt: str = "png") -> list[Path]:
+    if fmt not in FORMATS:
+        raise ValueError(f"Unknown format '{fmt}'. Available: {', '.join(FORMATS)}")
     from playwright.sync_api import sync_playwright
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "slides.html").write_text(html, encoding="utf-8")
-    for old in out_dir.glob("slide-*.png"):
-        old.unlink()
+    for suffix in FORMATS.values():  # both formats, so a folder never mixes two renders
+        for old in out_dir.glob(f"slide-*{suffix}"):
+            old.unlink()
 
     launch_args = {}
     if os.environ.get("CAROUSEL_CHROMIUM"):
         launch_args["executable_path"] = os.environ["CAROUSEL_CHROMIUM"]
 
+    shot_args = {"type": fmt, **({"quality": JPEG_QUALITY} if fmt == "jpeg" else {})}
     paths: list[Path] = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(**launch_args)
@@ -159,24 +165,24 @@ def screenshot(html: str, out_dir: Path) -> list[Path]:
         page.evaluate("document.fonts.ready.then(() => true)")
         page.evaluate(FIT_SCRIPT)
         for i, slide in enumerate(page.locator("section.slide").all(), start=1):
-            path = out_dir / f"slide-{i:02d}.png"
-            slide.screenshot(path=str(path))
+            path = out_dir / f"slide-{i:02d}{FORMATS[fmt]}"
+            slide.screenshot(path=str(path), **shot_args)
             paths.append(path)
         browser.close()
     return paths
 
 
 def render(carousel: Carousel, paper: Paper, cfg: Config, out_dir: Path, sample: bool = False,
-           theme: str | None = None) -> list[Path]:
+           theme: str | None = None, fmt: str = "png") -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "caption.txt").write_text(caption_text(carousel, paper) + "\n", encoding="utf-8")
-    return screenshot(build_paper_html(carousel, paper, cfg, theme=theme, sample=sample), out_dir)
+    return screenshot(build_paper_html(carousel, paper, cfg, theme=theme, sample=sample), out_dir, fmt)
 
 
 def render_freeform(spec: FreeformCarousel, spec_dir: Path, cfg: Config, out_dir: Path,
-                    theme: str | None = None) -> list[Path]:
+                    theme: str | None = None, fmt: str = "png") -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     if spec.caption:
         tags = " ".join("#" + t.lstrip("#").replace(" ", "") for t in spec.hashtags)
         (out_dir / "caption.txt").write_text(f"{spec.caption.strip()}\n\n{tags}".strip() + "\n", encoding="utf-8")
-    return screenshot(build_freeform_html(spec, spec_dir, cfg, theme=theme), out_dir)
+    return screenshot(build_freeform_html(spec, spec_dir, cfg, theme=theme), out_dir, fmt)

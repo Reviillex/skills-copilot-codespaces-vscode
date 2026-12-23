@@ -16,11 +16,15 @@ guards. Nothing is posted automatically; a doctor reviews every draft.
   settings.local.json  Personal overrides (gitignored, never commit)
   hooks/
     session-start.sh   Dependency bootstrap, runs at session start
+  agents/              article-scout, slide-writer, fact-checker, designer
+  commands/            /daily-carousel: runs the four agents, stops for approval
 src/carousel/
   cli.py               Commands: discover, draft, check, review, render, freeform,
                        yt-scan, yt-idea, imagine, sample
   pubmed.py            NCBI E-utilities search/fetch + XML parsing
   llm.py               Claude draft + fact-check calls (structured output)
+  source.py            Full text from saved PubMed connector output
+  gate.py              Fact-check gate used by `gate` and `render --require-review`
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)
   render.py            Jinja2 + Playwright -> 1080x1350 PNGs (health + freeform)
