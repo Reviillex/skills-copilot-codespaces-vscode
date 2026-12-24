@@ -79,9 +79,11 @@ Lint:    (none yet)
 
 In Claude Code on the web, Chromium lives at `/opt/pw-browsers/chromium`; set
 `CAROUSEL_CHROMIUM=/opt/pw-browsers/chromium` so the render test runs instead of
-skipping. NCBI E-utilities, the YouTube Data API and the Gemini API are blocked
-by the web sandbox proxy, so those calls can only be tested against fixtures and
-stub clients there.
+skipping. NCBI E-utilities works there only if the environment allows
+`eutils.ncbi.nlm.nih.gov`; otherwise use the PubMed connector (README, "Daily
+shortlist"). The YouTube Data API and the Gemini API are blocked by the web
+sandbox proxy, so those calls can only be tested against fixtures and stub
+clients there.
 
 ## Conventions
 
