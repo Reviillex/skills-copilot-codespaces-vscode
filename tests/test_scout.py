@@ -136,6 +136,7 @@ def test_evidence_score(change, expected):
 
 def test_sample_size_reads_thousands_and_takes_the_largest():
     assert scout.sample_size(make(abstract="Among 10,512 participants, 51 adults left.")) == 10512
+    assert scout.sample_size(make(abstract="Thirty-five generally healthy adults took part.")) == 35
     assert scout.sample_size(make(abstract="Adults took part.")) is None
 
 
@@ -144,6 +145,10 @@ def test_relevance_matches_whole_words():
     assert scout.score_relevance(make(title="A team approach", abstract="Teams."), topics)[0] == 1
     assert scout.score_relevance(make(title="Teas", abstract="x"), topics)[0] == 4
     assert scout.score_relevance(make(title="Tea and sleep", abstract="x"), topics)[0] == 5
+
+
+def test_hospital_topics_score_low_for_a_general_audience():
+    assert scout.score_audience(make(title="Enteral nutrition in critically ill adults"), ["nutrition"], False)[0] == 2
 
 
 def test_judgment_replaces_relevance_and_audience_but_not_evidence():
@@ -181,6 +186,15 @@ def test_key_numbers_are_verbatim_result_sentences():
 def test_key_numbers_from_a_combined_methods_and_findings_section():
     text = "BACKGROUND: Half of 50% care.\n\nMETHODS AND FINDINGS: We ran a trial. Calories fell (95% CI: -3.75 to 1.72)."
     assert [k.quote for k in scout.key_numbers(text)] == ["Calories fell (95% CI: -3.75 to 1.72)."]
+
+
+def test_ordinary_words_are_not_statistics():
+    assert scout.key_numbers("We gave 55 adults 20 g of soy or casein.") == []
+
+
+def test_ties_prefer_papers_with_result_numbers():
+    vague = make("1", abstract="RESULTS: Sleep improved in 500 adults.", published="2026-12-22")
+    assert [a.pmid for a in run([vague, make("2", published="2026-12-01")]).articles] == ["2", "1"]
 
 
 # ----------------------------------------------------------------- command

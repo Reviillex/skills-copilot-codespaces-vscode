@@ -35,17 +35,21 @@ PROTOCOL = re.compile(r"\bprotocol\b", re.IGNORECASE)
 # Title words that signal a laboratory or specialist topic, not an everyday one.
 TECHNICAL = re.compile(
     r"\b(biomarkers?|microbiome|metabolom\w+|proteom\w+|transcriptom\w+|genom\w+|hemodynamics?|haemodynamics?"
-    r"|protein synthesis|receptors?|pharmacokinetics?|mice|mouse|rats?)\b", re.IGNORECASE)
+    r"|protein synthesis|enteral|parenteral|intensive care|critically ill|receptors?|pharmacokinetics?|mice|mouse|rats?)\b", re.IGNORECASE)
 
+# Abstracts spell out a number that starts a sentence: "Thirty healthy adults ...".
+UNITS = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), start=1)}
+TENS = {w: i * 10 for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+SPELLED = rf"(?:{'|'.join(TENS)})(?:-(?:{'|'.join(UNITS)}))?"
 SAMPLE_SIZE = re.compile(
-    r"\b(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[a-z-]+\s+){0,5}?"
+    rf"\b(\d{{1,3}}(?:,\d{{3}})+|\d+|{SPELLED})\s+(?:[a-z-]+\s+){{0,5}}?"
     r"(?:participants|adults|patients|individuals|people|females|males|women|men|children|adolescents)\b",
     re.IGNORECASE)
 RESULT_LABEL = re.compile(r"^[A-Z ,&/-]*\b(RESULTS?|FINDINGS)\b[A-Z ,&/-]*:\s*")
 SECTION_LABEL = re.compile(r"^[A-Z][A-Z ,&/-]+:\s")
 SENTENCE_END = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 STATISTIC = re.compile(
-    r"\d\s?%|\bCIs?\b|\bP\s?[=<>≤]|\b(?:HR|RR|IRR|OR|SMD|MD|aHR|aOR)\b|\bdifference\b", re.IGNORECASE)
+    r"\d\s?%|\bCIs?\b|\b[Pp]\s?[=<>≤]|\b(?:HR|RR|IRR|OR|SMD|MD|aHR|aRR|aOR)\b|\bdifference\b")
 NUMBER = re.compile(r"(?<![\w.])[-−+]?(?:\d+(?:[.,]\d+)*|\.\d+)%?")
 MAX_KEY_NUMBERS = 5
 
@@ -175,9 +179,16 @@ def exclusion_reason(paper: Paper, posted: Posted) -> str:
     return ""
 
 
+def _count(token: str) -> int:
+    if token[0].isdigit():
+        return int(token.replace(",", ""))
+    tens, _, unit = token.lower().partition("-")
+    return TENS[tens] + UNITS.get(unit, 0)
+
+
 def sample_size(paper: Paper) -> int | None:
-    """Largest participant count in the abstract, or None when it gives none in digits."""
-    counts = [int(n.replace(",", "")) for n in SAMPLE_SIZE.findall(paper.abstract)]
+    """Largest participant count in the abstract, or None when none is found."""
+    counts = [_count(n) for n in SAMPLE_SIZE.findall(paper.abstract)]
     return max(counts, default=None)
 
 
@@ -257,7 +268,10 @@ def score(paper: Paper, cfg: Config, on_web: bool, judgment: Judgment | None) ->
 def rank(papers: list[Paper], cfg: Config, date: dt.date, source: str, posted: Posted,
          leads: list[Lead] = (), judgments: dict[str, Judgment] | None = None,
          skipped: list[Skipped] = ()) -> ScoutResult:
-    """Exclude, score and sort papers; ties go to stronger evidence, then the newer paper."""
+    """Exclude, score and sort papers.
+
+    Ties go to papers whose abstract reports result numbers, then stronger evidence, then the newer paper.
+    """
     judgments = judgments or {}
     out = list(skipped)
     out += [Skipped(pmid=lead.pmid, doi=lead.doi, title=lead.title, reason="web lead with no PubMed record in the window")
@@ -270,7 +284,8 @@ def rank(papers: list[Paper], cfg: Config, date: dt.date, source: str, posted: P
             continue
         on_web = any(lead.matches(paper) for lead in leads)
         scored.append((paper, score(paper, cfg, on_web, judgments.get(paper.pmid)), on_web))
-    scored.sort(key=lambda x: (x[1].total, x[1].evidence, x[0].published), reverse=True)
+    scored.sort(key=lambda x: (x[1].total, bool(key_numbers(x[0].abstract)), x[1].evidence, x[0].published),
+                reverse=True)
 
     top = cfg.scoring.top
     out += [Skipped(pmid=p.pmid, doi=p.doi, title=p.title, reason=f"ranked {i}, score {s.total:.2f}")

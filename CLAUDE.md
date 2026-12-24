@@ -6,7 +6,8 @@ Guidance for Claude Code working in this repository.
 
 Python CLI (`carousel`) that turns one PubMed paper into a source-checked
 Indonesian Instagram carousel. See README.md for the workflow and the accuracy
-guards. Nothing is posted automatically; a doctor reviews every draft.
+guards. Nothing is posted without the doctor's explicit approval of the exact
+slides and caption; never run `approve --digest` or `publish --live` unasked.
 
 ## Repository layout
 
@@ -17,13 +18,17 @@ guards. Nothing is posted automatically; a doctor reviews every draft.
   hooks/
     session-start.sh   Dependency bootstrap, runs at session start
 src/carousel/
-  cli.py               Commands: discover, draft, check, review, render, freeform,
-                       yt-scan, yt-idea, imagine, sample
+  cli.py               Commands: discover, scout, draft, check, review, render, approve,
+                       publish, freeform, yt-scan, yt-idea, imagine, sample
   pubmed.py            NCBI E-utilities search/fetch + XML parsing
+  scout.py             Exclusions, 1-5 scores, top 3 -> output/<date>/articles.json
+  connector.py         PubMed connector: queries within its limits, reads its output
+  history.py           posted.csv: skip and record published papers
   llm.py               Claude draft + fact-check calls (structured output)
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)
-  render.py            Jinja2 + Playwright -> 1080x1350 PNGs (health + freeform)
+  render.py            Jinja2 + Playwright -> 1080x1350 PNG or JPEG (health + freeform)
+  publish.py           Approval marker + Instagram API; setup in docs/instagram-setup.md
   youtube.py           YouTube Data API v3: search, stats, comments (no author names)
   gemini.py            google-genai: YouTube video briefs, image generation (optional extra)
   insights.py          Claude demand report + freeform drafts from YouTube data
@@ -75,8 +80,9 @@ Lint:    (none yet)
 
 In Claude Code on the web, Chromium lives at `/opt/pw-browsers/chromium`; set
 `CAROUSEL_CHROMIUM=/opt/pw-browsers/chromium` so the render test runs instead of
-skipping. NCBI E-utilities, the YouTube Data API and the Gemini API are blocked
-by the web sandbox proxy, so those calls can only be tested against fixtures and
+skipping. NCBI E-utilities work only if the environment allows
+`eutils.ncbi.nlm.nih.gov`. The YouTube Data API and the Gemini API are blocked by
+the web sandbox proxy, so those calls can only be tested against fixtures and
 stub clients there.
 
 ## Conventions
