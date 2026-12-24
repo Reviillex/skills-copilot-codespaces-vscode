@@ -19,9 +19,12 @@ guards. Nothing is posted automatically; a doctor reviews every draft.
   agents/              article-scout, slide-writer, fact-checker, designer
   commands/            /daily-carousel: runs the four agents, stops for approval
 src/carousel/
-  cli.py               Commands: discover, draft, check, review, render, freeform,
+  cli.py               Commands: discover, scout, draft, check, review, render, freeform,
                        yt-scan, yt-idea, imagine, sample
   pubmed.py            NCBI E-utilities search/fetch + XML parsing
+  scout.py             Exclusions, 1-5 scores, top 3 -> output/<date>/articles.json
+  connector.py         PubMed connector: queries within its limits, reads its output
+  history.py           posted.csv: skip and record published papers
   llm.py               Claude draft + fact-check calls (structured output)
   source.py            Full text from saved PubMed connector output
   gate.py              Fact-check gate used by `gate` and `render --require-review`

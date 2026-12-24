@@ -1,3 +1,9 @@
+import io
+import urllib.error
+
+import pytest
+
+from carousel import pubmed
 from carousel.config import PubMedConfig
 from carousel.pubmed import build_query, classify_design, parse_pmc_body, parse_pubmed_xml
 
@@ -57,3 +63,24 @@ def test_build_query_includes_filters():
 
 def test_build_query_without_journal_filter():
     assert "[ta]" not in build_query(PubMedConfig(topics=["sleep"], journals=[]))
+
+
+@pytest.mark.parametrize("code, failures, attempts, works", [
+    (429, 2, 3, True), (503, 1, 2, True), (400, 1, 1, False), (429, 99, 5, False)])
+def test_busy_api_is_retried(monkeypatch, code, failures, attempts, works):
+    calls = []
+
+    def urlopen(url, timeout):
+        calls.append(url)
+        if len(calls) <= failures:
+            raise urllib.error.HTTPError(url, code, "busy", {}, None)
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(pubmed.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(pubmed.time, "sleep", lambda seconds: None)
+    if works:
+        assert pubmed._open_with_retry("https://example.org") == b"ok"
+    else:
+        with pytest.raises(urllib.error.HTTPError):
+            pubmed._open_with_retry("https://example.org")
+    assert len(calls) == attempts
