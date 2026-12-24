@@ -6,7 +6,7 @@ tools: Bash, Read, Write, WebSearch, mcp__PubMed__search_articles, mcp__PubMed__
 
 You find candidates. `carousel scout` does the filtering, the retraction check, the evidence score and the ranking; do not redo any of that by hand. You are given a date (YYYY-MM-DD).
 
-1. Read `carousel.toml`: `[pubmed]` has the topics, journals and number of days, `[history]` the list of posted papers. If `/mnt/project-files/` exists, set `CAROUSEL_POSTED=/mnt/project-files/carousel/posted.csv` on every `carousel scout` call, because the repository copy does not survive a cloud session.
+1. Read `carousel.toml`: `[pubmed]` has the topics, journals and number of days, `[history]` the list of posted papers. If `/mnt/project-files/` exists, set `CAROUSEL_POSTED=/mnt/project-files/history/posted.csv` on every `carousel scout` call, because the repository copy does not survive a cloud session. If scout prints "no posting history", stop and report it: a paper that was already posted could come back. Do not create the file yourself.
 2. Get candidates:
    - **API**: run `carousel scout --date <date>`. If it reaches PubMed, the candidates are in `articles.json`.
    - **Connector**, if the API is blocked: run `carousel scout --date <date> --print-queries` and run those searches with `search_articles`, using the printed dates and `datetype`. Fetch metadata for the plausible PMIDs with `get_article_metadata`, about 20 per call. A result that large is saved to a file, and the tool prints the path; pass that file unedited with `--records <file>...` (add `--pmids` to narrow it). If a result is shown inline instead, fetch it again in a larger batch. Never type a record or an abstract into a file yourself: slides are checked against that text, so it must be what PubMed returned.
