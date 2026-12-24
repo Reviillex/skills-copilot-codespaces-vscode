@@ -147,6 +147,10 @@ def test_relevance_matches_whole_words():
     assert scout.score_relevance(make(title="Tea and sleep", abstract="x"), topics)[0] == 5
 
 
+def test_hospital_topics_score_low_for_a_general_audience():
+    assert scout.score_audience(make(title="Enteral nutrition in critically ill adults"), ["nutrition"], False)[0] == 2
+
+
 def test_judgment_replaces_relevance_and_audience_but_not_evidence():
     judgment = scout.Judgment(pmid="1", relevance=1, audience=2, reason="Too narrow")
     s = run([make()], judgments={"1": judgment}).articles[0].scores

@@ -17,9 +17,12 @@ guards. Nothing is posted automatically; a doctor reviews every draft.
   hooks/
     session-start.sh   Dependency bootstrap, runs at session start
 src/carousel/
-  cli.py               Commands: discover, draft, check, review, render, freeform,
+  cli.py               Commands: discover, scout, draft, check, review, render, freeform,
                        yt-scan, yt-idea, imagine, sample
   pubmed.py            NCBI E-utilities search/fetch + XML parsing
+  scout.py             Exclusions, 1-5 scores, top 3 -> output/<date>/articles.json
+  connector.py         PubMed connector: queries within its limits, reads its output
+  history.py           posted.csv: skip and record published papers
   llm.py               Claude draft + fact-check calls (structured output)
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)

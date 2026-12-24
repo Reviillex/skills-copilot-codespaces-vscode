@@ -35,7 +35,7 @@ PROTOCOL = re.compile(r"\bprotocol\b", re.IGNORECASE)
 # Title words that signal a laboratory or specialist topic, not an everyday one.
 TECHNICAL = re.compile(
     r"\b(biomarkers?|microbiome|metabolom\w+|proteom\w+|transcriptom\w+|genom\w+|hemodynamics?|haemodynamics?"
-    r"|protein synthesis|receptors?|pharmacokinetics?|mice|mouse|rats?)\b", re.IGNORECASE)
+    r"|protein synthesis|enteral|parenteral|intensive care|critically ill|receptors?|pharmacokinetics?|mice|mouse|rats?)\b", re.IGNORECASE)
 
 # Abstracts spell out a number that starts a sentence: "Thirty healthy adults ...".
 UNITS = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), start=1)}
