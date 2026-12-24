@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -122,6 +123,22 @@ def build_query(cfg: PubMedConfig) -> str:
 # --------------------------------------------------------------------------- http
 
 
+# NCBI answers 429 when an address, possibly shared with others, sends too many requests.
+RETRY_WAITS = (2, 5, 15, 30)
+
+
+def _open_with_retry(url: str) -> bytes:
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            if wait is None or (e.code != 429 and e.code < 500):
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def _get(endpoint: str, params: dict[str, str], email: str) -> bytes:
     params = {**params, "tool": TOOL_NAME}
     if email:
@@ -130,8 +147,7 @@ def _get(endpoint: str, params: dict[str, str], email: str) -> bytes:
     if api_key:
         params["api_key"] = api_key
     url = f"{EUTILS}/{endpoint}?{urllib.parse.urlencode(params)}"
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        body = resp.read()
+    body = _open_with_retry(url)
     # NCBI allows 3 requests/s without a key, 10 with one.
     time.sleep(0.12 if api_key else 0.35)
     return body
