@@ -23,7 +23,7 @@ Headlines: {max_headline_words} words or fewer. Body: {max_body_words} words or 
 - Every slide carries 1 to 3 `evidence` quotes copied character-for-character from the SOURCE TEXT (English). Do not paraphrase, fix typos, or merge sentences inside a quote. Use "..." only to join two exact fragments.
 - Every number on a slide must appear in that slide's own quotes. Do not calculate, round differently, or convert figures (for example, do not turn a relative risk into "1 in 4").
 - Report absolute numbers (event rates, minutes, kilograms) when the source gives them. If only a relative effect is available, say it is relative ("risiko relatif") so the reader does not overestimate the benefit.
-- Match the causal strength of the design. For cohort, case-control and cross-sectional studies write "berkaitan dengan" / "dikaitkan dengan", never "menyebabkan", "mencegah" or "terbukti".
+- Match the causal strength of the design. For cohort, case-control and cross-sectional studies, and for reviews or meta-analyses that pool them, write "berkaitan dengan" / "dikaitkan dengan", never "menyebabkan", "mencegah" or "terbukti".
 - Non-significant results are "tidak terbukti berbeda" or "belum terlihat perbedaan", not "tidak ada efek".
 - No medication doses, no advice to start or stop a medication, no diagnosis. Where a condition is involved, advise consulting a doctor.
 - If the source text is only an abstract, say so in `editor_notes`.
