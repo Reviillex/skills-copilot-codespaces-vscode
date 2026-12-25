@@ -201,6 +201,22 @@ def test_unpublishable_folders_are_refused(folder, name, data, message):
         publish.load_post(folder)
 
 
+def test_paper_with_a_retraction_notice_is_refused_even_if_approved(folder, server, capsys):
+    approve(folder)
+    paper = json.loads((folder / "paper.json").read_text(encoding="utf-8"))
+    (folder / "paper.json").write_text(json.dumps({**paper, "notices": ["retraction"]}), encoding="utf-8")
+    assert cli.main(["publish", str(folder), "--live"]) == 1
+    assert "retracted" in capsys.readouterr().out
+    assert server.calls == []
+
+
+def test_approve_warns_when_the_draft_has_no_fact_check(folder, capsys):
+    sample = resources.files("carousel").joinpath("sample", "carousel.json")
+    (folder / "carousel.json").write_text(sample.read_text(encoding="utf-8"), encoding="utf-8")
+    approve(folder)
+    assert "no fact-check for this draft" in capsys.readouterr().out
+
+
 def test_eleven_slides_are_refused(folder):
     for i in range(4, 12):
         (folder / "slides" / f"slide-{i:02d}.jpg").write_bytes(jpeg())
