@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -28,6 +29,11 @@ DESIGN_RANK = {
     "other": 7,
 }
 OBSERVATIONAL = {"cohort", "case-control", "cross-sectional"}
+OBSERVATIONAL_TERMS = re.compile(r"\b(?:cohorts?|observational|case-control|cross-sectional|prospective studies)\b", re.I)
+NOT_RANDOMIZED = re.compile(r"\b(?:non|quasi)[- ]?randomi[sz]ed\b", re.I)
+RANDOMIZED = re.compile(r"\b(?:randomi[sz]ed|RCTs?)\b", re.I)
+# A protocol has no results, whatever design it describes.
+PROTOCOL_TITLE = re.compile(r"\b(?:study|trial|review) protocol\b|\bprotocol (?:for|of) an?\b", re.I)
 
 DESIGN_LABEL_ID = {
     "meta-analysis": "Meta-analisis",
@@ -60,6 +66,20 @@ class Paper:
     @property
     def is_observational(self) -> bool:
         return self.design in OBSERVATIONAL
+
+    @property
+    def needs_association_wording(self) -> bool:
+        """True unless the paper is a trial, or a review that pools randomized trials only.
+
+        A meta-analysis inherits the design of the studies it pools, and an
+        unclassified design gets the cautious reading.
+        """
+        if self.design == "rct":
+            return False
+        if self.design in {"meta-analysis", "systematic-review"}:
+            text = f"{self.title} {self.abstract}"
+            return bool(OBSERVATIONAL_TERMS.search(text)) or not RANDOMIZED.search(NOT_RANDOMIZED.sub("", text))
+        return True
 
     @property
     def short_citation(self) -> str:
@@ -212,7 +232,9 @@ def _text(el: ET.Element | None) -> str:
 
 def classify_design(pub_types: list[str], title: str) -> str:
     pts = {p.lower() for p in pub_types}
-    t = title.lower()
+    if "clinical trial protocol" in pts or PROTOCOL_TITLE.search(title):
+        return "other"
+    t = NOT_RANDOMIZED.sub("", title.lower())
     if "meta-analysis" in pts or "meta-analysis" in t or "meta-analyses" in t:
         return "meta-analysis"
     if "systematic review" in pts or "systematic review" in t:

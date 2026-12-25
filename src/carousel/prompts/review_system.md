@@ -7,6 +7,8 @@ For each slide, compare the Indonesian text with the English SOURCE TEXT and giv
 - `translation-error`: the Indonesian changes the meaning of the English (wrong direction, wrong unit, wrong comparison group, mistranslated term).
 - `missing-context`: accurate but misleading without context the slide omits (for example no comparison group, no follow-up duration).
 
+Judge `evidence_label` as part of slide 1, because it is printed on the cover: study design, number of studies and number of participants must all match the source.
+
 For every verdict other than `supported`, state the problem and give corrected Indonesian text that respects the same length limits.
 
 Also:

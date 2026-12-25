@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .checks import check_carousel, check_freeform, has_errors
 from .config import Config, load_config
+from .gate import gate_issues, stamp
 from .pubmed import DESIGN_RANK, Paper, fetch_paper, fetch_papers, find_recent, search
 from .schema import Carousel, FreeformCarousel, Review
 
@@ -187,6 +188,7 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
         _run_checks(folder, cfg)
 
         if not args.no_review:
+            stamp(folder)
             review, usage = review_carousel(client, cfg, paper, carousel)
             (folder / "review.json").write_text(review.model_dump_json(indent=2), encoding="utf-8")
             (folder / "review.md").write_text(_review_markdown(review, carousel), encoding="utf-8")
@@ -199,8 +201,14 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
         print("Anthropic API key missing or invalid. Set ANTHROPIC_API_KEY.")
         return 1
 
-    print(f"\nNext: edit {folder}/carousel.json, then `carousel check {folder}` and `carousel render {folder}`.")
+    print(f"\nNext: edit {folder}/carousel.json, then `carousel check {folder}`, `carousel review {folder}` and `carousel render {folder}`.")
     return 0
+
+
+def _run_gate(folder: Path) -> bool:
+    issues = gate_issues(folder)
+    print("\n".join(str(i) for i in issues) or "Fact-check gate passed: every slide and the caption are supported.")
+    return not issues
 
 
 def cmd_check(args: argparse.Namespace, cfg: Config) -> int:
@@ -214,6 +222,7 @@ def cmd_review(args: argparse.Namespace, cfg: Config) -> int:
 
     _warn_if_no_credentials()
     paper, carousel = _load(args.folder)
+    stamp(args.folder)
     review, usage = review_carousel(anthropic.Anthropic(), cfg, paper, carousel)
     (args.folder / "review.json").write_text(review.model_dump_json(indent=2), encoding="utf-8")
     (args.folder / "review.md").write_text(_review_markdown(review, carousel), encoding="utf-8")
@@ -227,6 +236,9 @@ def cmd_render(args: argparse.Namespace, cfg: Config) -> int:
 
     if not _run_checks(args.folder, cfg) and not args.force:
         print("\nRendering blocked by errors above. Fix carousel.json or pass --force.")
+        return 1
+    if not _run_gate(args.folder):
+        print(f"\nRendering blocked by the fact-check above. --force does not skip it. Next: carousel review {args.folder}")
         return 1
     paper, carousel = _load(args.folder)
     paths = render(carousel, paper, cfg, args.folder / "slides", theme=args.theme)
@@ -424,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("render", help="render PNG slides and caption.txt")
     p.add_argument("folder", type=Path)
-    p.add_argument("--force", action="store_true", help="render despite check errors")
+    p.add_argument("--force", action="store_true", help="render despite check errors; the fact-check is still required")
     p.add_argument("--theme", default=None, help="override [brand] theme, e.g. clinical or noir")
     p.set_defaults(func=cmd_render)
 
