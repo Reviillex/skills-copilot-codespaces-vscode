@@ -28,6 +28,8 @@ DESIGN_RANK = {
     "cross-sectional": 6,
     "other": 7,
 }
+RETRACTED_TYPES = {"retracted publication", "retraction of publication", "retraction notice"}
+RETRACTED_TITLE = re.compile(r"^\W*(retracted|retraction|withdrawn)\b", re.IGNORECASE)
 OBSERVATIONAL = {"cohort", "case-control", "cross-sectional"}
 OBSERVATIONAL_TERMS = re.compile(r"\b(?:cohorts?|observational|case-control|cross-sectional|prospective studies)\b", re.I)
 NOT_RANDOMIZED = re.compile(r"\b(?:non|quasi)[- ]?randomi[sz]ed\b", re.I)
@@ -62,6 +64,14 @@ class Paper:
     license: str = ""
     published: str = ""  # YYYY-MM-DD, or shorter when PubMed has no day or month
     notices: list[str] = field(default_factory=list)  # e.g. "retraction", "expression of concern"
+
+    @property
+    def integrity_problem(self) -> str:
+        """"retracted", "expression of concern", or "" when PubMed carries no such notice."""
+        if (RETRACTED_TYPES & {t.lower() for t in self.pub_types} or RETRACTED_TITLE.search(self.title)
+                or "retraction" in self.notices):
+            return "retracted"
+        return "expression of concern" if "expression of concern" in self.notices else ""
 
     @property
     def is_observational(self) -> bool:

@@ -27,9 +27,6 @@ EVIDENCE_BY_DESIGN = {
     "cross-sectional": 2,
     "other": 1,
 }
-RETRACTED_TYPES = {"retracted publication", "retraction of publication", "retraction notice"}
-CONCERN_NOTICES = {"retraction", "expression of concern"}
-RETRACTED_TITLE = re.compile(r"^\W*(retracted|retraction|withdrawn)\b", re.IGNORECASE)
 PILOT = re.compile(r"\b(pilot|feasibility)\b", re.IGNORECASE)
 PROTOCOL = re.compile(r"\bprotocol\b", re.IGNORECASE)
 # Title words that signal a laboratory or specialist topic, not an everyday one.
@@ -163,11 +160,8 @@ class ScoutResult(BaseModel):
 
 def exclusion_reason(paper: Paper, posted: Posted) -> str:
     """Why a paper cannot be used at all, or an empty string."""
-    if RETRACTED_TYPES & {p.lower() for p in paper.pub_types} or RETRACTED_TITLE.search(paper.title):
-        return "retracted"
-    notices = CONCERN_NOTICES & set(paper.notices)
-    if notices:
-        return "retracted" if "retraction" in notices else "expression of concern"
+    if paper.integrity_problem:
+        return paper.integrity_problem
     if paper in posted:
         return "already posted"
     if not paper.abstract:

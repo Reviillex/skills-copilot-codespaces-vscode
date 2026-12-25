@@ -264,8 +264,8 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
         issues.append(Issue("error", f"slide {n}", "last content slide must be the takeaway"))
     if not any(s.role == "caveat" for s in slides):
         issues.append(Issue("error", "carousel", "no caveat slide; every carousel states the study's limits"))
-    if "retracted publication" in {t.lower() for t in paper.pub_types}:
-        issues.append(Issue("error", "source", "PubMed lists this paper as retracted"))
+    if paper.integrity_problem:
+        issues.append(Issue("error", "source", f"PubMed notice on this paper: {paper.integrity_problem}"))
 
     source_values |= english_number_values(paper.source_text())
     label = f"{carousel.evidence_label} {carousel.topic_tag}"
