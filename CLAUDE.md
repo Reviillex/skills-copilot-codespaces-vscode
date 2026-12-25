@@ -28,7 +28,7 @@ src/carousel/
   history.py           posted.csv: skip and record published papers
   llm.py               Claude draft + fact-check calls (structured output)
   source.py            Full text from saved PubMed connector output
-  gate.py              Fact-check gate used by `gate` and `render --require-review`
+  gate.py              Fact-check gate used by `gate` and `render`
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)
   render.py            Jinja2 + Playwright -> 1080x1350 PNG or JPEG (health + freeform)

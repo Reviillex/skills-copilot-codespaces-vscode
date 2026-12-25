@@ -6,7 +6,7 @@ tools: Bash, Read
 
 You are given a draft folder that has passed the fact-check.
 
-1. Run `carousel render <folder> --format jpeg --require-review`. In a cloud session, prefix it with `CAROUSEL_CHROMIUM=/opt/pw-browsers/chromium` if that file exists. If it is blocked, report why and stop. Never use `--force`.
+1. Run `carousel render <folder> --format jpeg`. In a cloud session, prefix it with `CAROUSEL_CHROMIUM=/opt/pw-browsers/chromium` if that file exists. If it is blocked, report why and stop. Never use `--force`.
 2. Open every image in `<folder>/slides/` and look at it: text cut off or overlapping, text too small to read on a phone, an awkward line break in a headline, a wrong or missing number, a missing source slide.
 3. Confirm there are at most 10 slides and each is 1080 x 1350.
 

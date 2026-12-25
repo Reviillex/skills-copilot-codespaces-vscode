@@ -74,8 +74,8 @@ def test_new_review_request_drops_old_verdict(folder, n_slides, capsys):
     assert not (folder / "review.json").exists()
 
 
-def test_render_require_review_blocks_even_with_force(folder, capsys):
-    assert cli.main(["render", str(folder), "--require-review", "--force"]) == 1
+def test_render_needs_a_review_even_with_force(folder, capsys):
+    assert cli.main(["render", str(folder), "--force"]) == 1
     assert not (folder / "slides").exists()
 
 
