@@ -6,7 +6,8 @@ Guidance for Claude Code working in this repository.
 
 Python CLI (`carousel`) that turns one PubMed paper into a source-checked
 Indonesian Instagram carousel. See README.md for the workflow and the accuracy
-guards. Nothing is posted automatically; a doctor reviews every draft.
+guards. Nothing is posted without the doctor's explicit approval of the exact
+slides and caption; never run `approve --digest` or `publish --live` unasked.
 
 ## Repository layout
 
@@ -17,8 +18,8 @@ guards. Nothing is posted automatically; a doctor reviews every draft.
   hooks/
     session-start.sh   Dependency bootstrap, runs at session start
 src/carousel/
-  cli.py               Commands: discover, scout, draft, check, review, render, freeform,
-                       yt-scan, yt-idea, imagine, sample
+  cli.py               Commands: discover, scout, draft, check, review, render, approve,
+                       publish, freeform, yt-scan, yt-idea, imagine, sample
   pubmed.py            NCBI E-utilities search/fetch + XML parsing
   scout.py             Exclusions, 1-5 scores, top 3 -> output/<date>/articles.json
   connector.py         PubMed connector: queries within its limits, reads its output
@@ -26,7 +27,8 @@ src/carousel/
   llm.py               Claude draft + fact-check calls (structured output)
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)
-  render.py            Jinja2 + Playwright -> 1080x1350 PNGs (health + freeform)
+  render.py            Jinja2 + Playwright -> 1080x1350 PNG or JPEG (health + freeform)
+  publish.py           Approval marker + Instagram API; setup in docs/instagram-setup.md
   youtube.py           YouTube Data API v3: search, stats, comments (no author names)
   gemini.py            google-genai: YouTube video briefs, image generation (optional extra)
   insights.py          Claude demand report + freeform drafts from YouTube data

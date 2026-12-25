@@ -87,6 +87,14 @@ class GeminiConfig:
 
 
 @dataclass
+class InstagramConfig:
+    api_version: str = "v27.0"
+    media_repo: str = ""  # public GitHub repository ("owner/name") that serves the images
+    media_branch: str = "carousel-media"
+    image_base_url: str = ""  # alternative: slides already hosted at <image_base_url>/slide-NN.jpg
+
+
+@dataclass
 class Config:
     output_dir: Path = Path("output")
     brand: BrandConfig = field(default_factory=BrandConfig)
@@ -97,6 +105,7 @@ class Config:
     history: HistoryConfig = field(default_factory=HistoryConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     gemini: GeminiConfig = field(default_factory=GeminiConfig)
+    instagram: InstagramConfig = field(default_factory=InstagramConfig)
 
 
 def _fill(cls: type, data: dict[str, Any]) -> Any:
@@ -123,4 +132,5 @@ def load_config(path: Path | None = None) -> Config:
         history=_fill(HistoryConfig, raw.get("history", {})),
         youtube=_fill(YouTubeConfig, raw.get("youtube", {})),
         gemini=_fill(GeminiConfig, raw.get("gemini", {})),
+        instagram=_fill(InstagramConfig, raw.get("instagram", {})),
     )

@@ -4,7 +4,9 @@ import struct
 import pytest
 
 from carousel.config import Config
-from carousel.render import build_freeform_html, build_paper_html, figure_markup, render, render_freeform, rich, themes
+from carousel.publish import jpeg_size
+from carousel.render import (build_freeform_html, build_paper_html, figure_markup, render, render_freeform, rich,
+                             screenshot, themes)
 from carousel.schema import FreeformCarousel
 
 
@@ -108,3 +110,18 @@ def test_render_freeform_example(tmp_path):
     assert len(paths) == len(spec.slides)
     for p in paths:
         assert struct.unpack(">II", p.read_bytes()[16:24]) == (1080, 1350)
+
+
+@pytest.mark.skipif(not _launchable(), reason="Chromium not available (run `playwright install chromium`)")
+def test_render_jpeg_replaces_png(sample_carousel, sample_paper, tmp_path):
+    (tmp_path / "slide-99.png").write_bytes(b"old render")
+    paths = render(sample_carousel, sample_paper, Config(), tmp_path, fmt="jpeg")
+    assert [p.name for p in paths[:2]] == ["slide-01.jpg", "slide-02.jpg"]
+    assert len(paths) == len(sample_carousel.slides) + 1
+    assert all(jpeg_size(p.read_bytes()) == (1080, 1350) for p in paths)
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_unknown_format_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="Unknown format"):
+        screenshot("", tmp_path, "webp")

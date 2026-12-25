@@ -64,3 +64,9 @@ summaries = 3                 # videos Gemini watches per scan; video tokens dom
 [gemini]                      # needs GEMINI_API_KEY; check ids with client.models.list()
 video_model = "gemini-3.5-flash"
 image_model = "gemini-3.1-flash-image"
+
+[instagram]                   # setup: docs/instagram-setup.md. Tokens go in environment variables, never here.
+api_version = "v27.0"
+media_repo = "Reviillex/skills-copilot-codespaces-vscode"  # must be public: Instagram downloads the slides from it
+media_branch = "carousel-media"
+image_base_url = ""           # set this instead if you host the slides yourself
