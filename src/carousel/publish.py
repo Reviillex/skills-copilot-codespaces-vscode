@@ -117,10 +117,12 @@ def load_post(folder: Path) -> Post:
     ):
         if count > limit:
             problems.append(f"caption has {count} {name}; Instagram allows {limit}")
-    if problems:
-        raise PublishError("Not publishable:\n" + "\n".join(f"- {p}" for p in problems))
     paper_path = folder / "paper.json"
     paper = Paper.load(paper_path) if paper_path.exists() else None
+    if paper and paper.integrity_problem:
+        problems.append(f"PubMed notice on this paper: {paper.integrity_problem}")
+    if problems:
+        raise PublishError("Not publishable:\n" + "\n".join(f"- {p}" for p in problems))
     return Post(folder, slides, caption, digest.hexdigest(), paper)
 
 

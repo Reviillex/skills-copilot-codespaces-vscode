@@ -413,8 +413,9 @@ def cmd_approve(args: argparse.Namespace, cfg: Config) -> int:
         if post.paper and (args.folder / "carousel.json").exists():
             _, carousel = _load(args.folder)
             errors = [i for i in check_carousel(carousel, post.paper, cfg.writing) if i.level == "error"]
+            errors += gate_issues(args.folder)
             if errors:
-                print("\nWARNING, evidence checks fail:\n" + "\n".join(str(i) for i in errors))
+                print("\nWARNING, evidence or fact-check problems:\n" + "\n".join(str(i) for i in errors))
         digest = args.digest
         if not digest:
             if not sys.stdin.isatty():
