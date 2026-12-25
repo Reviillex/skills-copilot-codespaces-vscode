@@ -239,6 +239,9 @@ def cmd_import_source(args: argparse.Namespace, cfg: Config) -> int:
     if not (paper.abstract or paper.full_text):
         print(f"PMID {args.pmid} has neither abstract nor full text; there is nothing to check claims against.")
         return 1
+    if paper.integrity_problem:
+        print(f"PMID {args.pmid} has a PubMed notice: {paper.integrity_problem}. Not imported; choose another paper.")
+        return 1
     args.out.mkdir(parents=True, exist_ok=True)
     paper.save(args.out / "paper.json")
     scope = "full text" if paper.full_text else "abstract only"

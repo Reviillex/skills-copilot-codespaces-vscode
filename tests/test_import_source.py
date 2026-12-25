@@ -45,3 +45,9 @@ def test_does_not_replace_the_source_of_an_edited_draft(saved):
     (saved / "d").mkdir()
     (saved / "d" / "carousel.json").write_text("{}")
     assert _run(saved) == 1
+
+
+def test_retracted_paper_is_not_imported(saved, monkeypatch, capsys):
+    monkeypatch.setattr(Paper, "integrity_problem", property(lambda self: "retracted"))
+    assert _run(saved) == 1
+    assert "retracted" in capsys.readouterr().out and not (saved / "d").exists()
