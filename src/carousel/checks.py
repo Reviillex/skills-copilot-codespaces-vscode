@@ -118,6 +118,21 @@ def numbers_in(text: str) -> list[str]:
     return NUMBER_RE.findall(text)
 
 
+def source_number_values(text: str) -> set[Decimal]:
+    """Values in English source text, including JAMA's "49 331" and The Lancet's "0\u00b72".
+
+    The spaced form is read both ways (49331, and 49 and 331) because a table row
+    can put two separate numbers next to each other.
+    """
+    text = unicodedata.normalize("NFKC", text).replace("\u00b7", ".")
+    values: set[Decimal] = set()
+    for tok in numbers_in(text):
+        values |= number_values(tok)
+    for tok in re.findall(r"(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)", text):
+        values.add(_dec(tok.replace(" ", "")))
+    return values
+
+
 def word_count(text: str) -> int:
     return len(HIGHLIGHT_RE.sub(r"\1", text).split())
 
@@ -235,9 +250,7 @@ def check_freeform(spec: FreeformCarousel, writing: WritingConfig) -> list[Issue
 def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> list[Issue]:
     issues: list[Issue] = []
     source = normalize(paper.source_text())
-    source_values: set[Decimal] = set()
-    for tok in numbers_in(paper.source_text()) + [paper.year]:
-        source_values |= number_values(tok)
+    source_values = source_number_values(paper.source_text()) | number_values(paper.year)
 
     slides = carousel.slides
     n = len(slides)
@@ -281,8 +294,7 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
 
         slide_values: set[Decimal] = set()
         for q in s.evidence:
-            for tok in numbers_in(q.quote):
-                slide_values |= number_values(tok)
+            slide_values |= source_number_values(q.quote)
         for tok in numbers_in(" ".join([s.headline, s.body, s.big_number])):
             vals = number_values(tok)
             if vals & slide_values:

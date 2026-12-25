@@ -212,10 +212,69 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_import_source(args: argparse.Namespace, cfg: Config) -> int:
+    """Write paper.json without drafting: from PubMed's API, or from saved connector results."""
+    from .connector import load_records
+    from .source import saved_full_text
+
+    if (args.out / "carousel.json").exists() and not args.overwrite:
+        print(f"{args.out}/carousel.json exists (maybe with your edits). Use --overwrite to replace its source.")
+        return 1
+    try:
+        if args.records:
+            paper = next((p for p in load_records(args.records) if p.pmid == args.pmid), None)
+            if paper is None:
+                raise LookupError("not in the saved metadata")
+            if args.full_text and not args.abstract_only:
+                paper.full_text = saved_full_text(args.pmid, args.full_text)
+                if not paper.full_text:
+                    raise LookupError("not in the saved full text; pass --abstract-only to continue without it")
+        else:
+            paper = fetch_paper(args.pmid, cfg.pubmed, with_full_text=not args.abstract_only)
+    except (OSError, ValueError, LookupError) as e:  # URLError is an OSError
+        print(f"Could not import PMID {args.pmid}: {getattr(e, 'reason', e)}")
+        if not args.records:
+            print("Without API access, pass PubMed connector output with --records and --full-text.")
+        return 1
+    if not (paper.abstract or paper.full_text):
+        print(f"PMID {args.pmid} has neither abstract nor full text; there is nothing to check claims against.")
+        return 1
+    if paper.integrity_problem:
+        print(f"PMID {args.pmid} has a PubMed notice: {paper.integrity_problem}. Not imported; choose another paper.")
+        return 1
+    args.out.mkdir(parents=True, exist_ok=True)
+    paper.save(args.out / "paper.json")
+    scope = "full text" if paper.full_text else "abstract only"
+    print(f"Paper: {paper.short_citation} | {paper.design} | {scope}\nSaved {args.out / 'paper.json'}")
+    return 0
+
+
+def cmd_prompt(args: argparse.Namespace, cfg: Config) -> int:
+    """Print the exact request `draft` or `review` would send, for an agent to answer without an API key."""
+    from .llm import draft_request, review_request
+
+    if args.step == "draft":
+        system, user = draft_request(cfg, Paper.load(args.folder / "paper.json"))
+        target, schema = "carousel.json", Carousel.model_json_schema()
+    else:
+        paper, carousel = _load(args.folder)
+        system, user = review_request(paper, carousel)
+        target, schema = "review.json", Review.model_json_schema()
+        stamp(args.folder)
+    print(f"{system}\n\n{user}\n\n<output_schema file=\"{target}\">\n"
+          f"{json.dumps(schema, ensure_ascii=False)}\n</output_schema>")
+    return 0
+
+
 def _run_gate(folder: Path) -> bool:
     issues = gate_issues(folder)
     print("\n".join(str(i) for i in issues) or "Fact-check gate passed: every slide and the caption are supported.")
     return not issues
+
+
+def cmd_gate(args: argparse.Namespace, cfg: Config) -> int:
+    ok = _run_checks(args.folder, cfg)
+    return 0 if _run_gate(args.folder) and ok else 1
 
 
 def cmd_check(args: argparse.Namespace, cfg: Config) -> int:
@@ -472,6 +531,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-review", action="store_true", help="skip the fact-check call")
     p.add_argument("--overwrite", action="store_true")
     p.set_defaults(func=cmd_draft)
+
+    p = sub.add_parser("import-source", help="write paper.json only (PubMed API or saved connector results)")
+    p.add_argument("pmid")
+    p.add_argument("--out", type=Path, required=True, help="draft folder")
+    p.add_argument("--records", type=Path, nargs="+", help="saved get_article_metadata output, not the API")
+    p.add_argument("--full-text", type=Path, nargs="+", help="saved get_full_text_article output")
+    p.add_argument("--abstract-only", action="store_true")
+    p.add_argument("--overwrite", action="store_true")
+    p.set_defaults(func=cmd_import_source)
+
+    p = sub.add_parser("prompt", help="print the draft or review request for an agent to answer (no API key)")
+    p.add_argument("step", choices=["draft", "review"])
+    p.add_argument("folder", type=Path)
+    p.set_defaults(func=cmd_prompt)
+
+    p = sub.add_parser("gate", help="fail unless checks pass and every slide has a current, supported fact-check")
+    p.add_argument("folder", type=Path)
+    p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("check", help="re-run deterministic checks after editing carousel.json")
     p.add_argument("folder", type=Path)

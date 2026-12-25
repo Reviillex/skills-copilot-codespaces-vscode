@@ -1,6 +1,9 @@
 from decimal import Decimal
 
-from carousel.checks import check_carousel, check_freeform, has_errors, normalize, number_values, quote_in_source, voice_issues
+from carousel.checks import (
+    check_carousel, check_freeform, has_errors, normalize, number_values, quote_in_source, source_number_values,
+    voice_issues,
+)
 from carousel.config import WritingConfig
 from carousel.schema import Evidence, FreeformCarousel
 
@@ -114,3 +117,10 @@ def test_freeform_checks():
     assert "last slide is not a call to action" in msgs
     assert any("headline has 15 words" in m for m in msgs)
     assert any("mixed second-person pronouns" in m for m in msgs)
+
+
+def test_source_numbers_in_jama_and_lancet_notation():
+    values = source_number_values("A total of 49\u2009331 women; mortality was 0\u00b72% lower.")
+    assert {Decimal("49331"), Decimal("0.2")} <= values
+    # Too many digits in front to be a thousands group: a year followed by a count.
+    assert Decimal("2015300") not in source_number_values("in 2015 300 women")

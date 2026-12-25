@@ -17,6 +17,8 @@ slides and caption; never run `approve --digest` or `publish --live` unasked.
   settings.local.json  Personal overrides (gitignored, never commit)
   hooks/
     session-start.sh   Dependency bootstrap, runs at session start
+  agents/              article-scout, slide-writer, fact-checker, designer
+  commands/            /daily-carousel: runs the four agents, stops for approval
 src/carousel/
   cli.py               Commands: discover, scout, draft, check, review, render, approve,
                        publish, freeform, yt-scan, yt-idea, imagine, sample
@@ -25,6 +27,8 @@ src/carousel/
   connector.py         PubMed connector: queries within its limits, reads its output
   history.py           posted.csv: skip and record published papers
   llm.py               Claude draft + fact-check calls (structured output)
+  source.py            Full text from saved PubMed connector output
+  gate.py              Fact-check gate used by `gate` and `render`
   schema.py            Pydantic output schemas
   checks.py            Deterministic checks (verbatim quotes, sourced numbers)
   render.py            Jinja2 + Playwright -> 1080x1350 PNG or JPEG (health + freeform)
@@ -80,10 +84,11 @@ Lint:    (none yet)
 
 In Claude Code on the web, Chromium lives at `/opt/pw-browsers/chromium`; set
 `CAROUSEL_CHROMIUM=/opt/pw-browsers/chromium` so the render test runs instead of
-skipping. NCBI E-utilities work only if the environment allows
-`eutils.ncbi.nlm.nih.gov`. The YouTube Data API and the Gemini API are blocked by
-the web sandbox proxy, so those calls can only be tested against fixtures and
-stub clients there.
+skipping. NCBI E-utilities works there only if the environment allows
+`eutils.ncbi.nlm.nih.gov`; otherwise use the PubMed connector (README, "Daily
+shortlist"). The YouTube Data API and the Gemini API are blocked by the web
+sandbox proxy, so those calls can only be tested against fixtures and stub
+clients there.
 
 ## Conventions
 
