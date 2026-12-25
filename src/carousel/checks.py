@@ -23,7 +23,36 @@ CAUSAL_WORDS = ["menyebabkan", "penyebab", "mencegah", "menyembuhkan", "membukti
 SECOND_PERSON = {"kamu": "kamu", "anda": "Anda", "lo": "lo", "lu": "lo", "elo": "lo", "elu": "lo", "loe": "lo"}
 FIRST_PERSON = {"aku": "aku", "gue": "gue", "gua": "gue", "gw": "gue", "saya": "saya"}
 # Overclaiming wording that no single study supports.
-ABSOLUTE_WORDS = ["pasti", "selalu", "dijamin", "100% aman", "obat ajaib"]
+ABSOLUTE_WORDS = ["pasti", "selalu", "dijamin", "100% aman", "obat ajaib", "menyembuhkan", "sembuh total"]
+# Quantities without digits, which the number check cannot trace to the source.
+WORDED_QUANTITY_RE = re.compile(
+    r"\b(?:(?:dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|berkali|\d+)[- ]?(?:kali|x) lipat"
+    r"|separuh|setengah|sepertiga|seperempat|(?:dua|tiga) per (?:tiga|empat)|mayoritas)\b"
+)
+MEDICATION_RE = re.compile(
+    r"(?<!jangan )\b(?:hentikan|berhenti (?:minum|makan)|stop|ganti|kurangi|tambah|mulai minum) (?:\w+ )?(?:obat|dosis|insulin)\b"
+)
+TIME_UNITS = {"detik": "second", "menit": "minute", "jam": "hour", "hari": "day", "minggu": "week",
+              "bulan": "month", "tahun": "year"}
+UNIT_NUMBER_RE = re.compile(r"(\d+(?:[.,]\d+)*)\s+(" + "|".join(TIME_UNITS) + r")\b")
+SOURCE_UNIT_RE = re.compile(
+    r"(\d+(?:[.,]\d+)*)(?:\s*(?:-|to|and|or)\s*(\d+(?:[.,]\d+)*))?[\s-]*(second|minute|min|hour|h|day|week|month|year)s?\b"
+)
+UNIT_ALIASES = {"min": "minute", "h": "hour"}
+CI_LEVEL_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*%\s*(?:ci|cri|ui|(?:confidence|credible|uncertainty|prediction) interval)", re.I)
+CI_WORDS_RE = re.compile(r"\b(?:ci|ik|interval|kepercayaan|keyakinan)\b")
+# Direction of effect. Only a one-sided slide against one-sided quotes is flagged.
+UP_ID = re.compile(r"\b(?:meningkat\w*|naik|bertambah|lebih (?:tinggi|lama|lambat|besar|banyak|panjang))\b")
+DOWN_ID = re.compile(r"\b(?:menurun\w*|turun|berkurang|mengurangi|lebih (?:rendah|singkat|cepat|kecil|sedikit|pendek))\b")
+UP_EN = re.compile(r"\b(?:higher|increas\w+|longer|greater|more|rose)\b")
+DOWN_EN = re.compile(r"\b(?:lower\w*|reduc\w+|decreas\w+|shorter|fewer|less|smaller|declin\w+)\b")
+MIN_QUOTE_WORDS = 3
+ENGLISH_NUMBERS = {w: i for i, w in enumerate(
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
+    " seventeen eighteen nineteen".split(), start=1)}
+ENGLISH_TENS = {w: i * 10 for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+ENGLISH_NUMBER_RE = re.compile(
+    rf"\b(?:({'|'.join(ENGLISH_TENS)})(?:[- ]({'|'.join(list(ENGLISH_NUMBERS)[:9])}))?|({'|'.join(ENGLISH_NUMBERS)}))\b")
 
 
 @dataclass
@@ -91,6 +120,64 @@ def numbers_in(text: str) -> list[str]:
 
 def word_count(text: str) -> int:
     return len(HIGHLIGHT_RE.sub(r"\1", text).split())
+
+
+def english_number_values(text: str) -> set[Decimal]:
+    """Numbers under 100 that the source spells out, e.g. "Twenty-four trials"."""
+    return {Decimal(ENGLISH_NUMBERS[single] if single else ENGLISH_TENS[tens] + ENGLISH_NUMBERS.get(unit, 0))
+            for tens, unit, single in ENGLISH_NUMBER_RE.findall(text.lower())}
+
+
+def _source_units(text: str) -> dict[Decimal, set[str]]:
+    """Time units that follow each number in English text; "8 to 12 weeks" gives weeks to both."""
+    units: dict[Decimal, set[str]] = {}
+    for first, second, unit in SOURCE_UNIT_RE.findall(normalize(text)):
+        for tok in (first, second):
+            for value in number_values(tok) if tok else ():
+                units.setdefault(value, set()).add(UNIT_ALIASES.get(unit, unit))
+    return units
+
+
+def meaning_issues(where: str, text: str, quotes: str, source: str) -> list[Issue]:
+    """Catch common ways a slide can reuse real numbers and quotes but say something else.
+
+    These rules cannot understand a sentence. The fact-check review is the real
+    guard; this only stops the plain cases early.
+    """
+    issues: list[Issue] = []
+    text = normalize(HIGHLIGHT_RE.sub(r"\1", text))
+
+    # An error against the slide's own quotes; elsewhere the same number may be used
+    # for something else ("aged 30 or over", "30 minutes"), so only a warning.
+    quoted, anywhere = _source_units(quotes), _source_units(source)
+    for tok, unit in UNIT_NUMBER_RE.findall(text):
+        for level, origin, units in (("error", "slide's quotes give", quoted), ("warning", "source gives", anywhere)):
+            found = set().union(*(units.get(v, set()) for v in number_values(tok)))
+            if found:
+                if TIME_UNITS[unit] not in found:
+                    issues.append(Issue(level, where, f"'{tok} {unit}' but the {origin} {tok} in {', '.join(sorted(found))}s"))
+                break
+
+    without_ci = CI_LEVEL_RE.sub(" ", source)
+    ci_levels = set().union(*(number_values(t) for t in CI_LEVEL_RE.findall(source)))
+    elsewhere = set().union(*(number_values(t) for t in numbers_in(without_ci)))
+    if not CI_WORDS_RE.search(text):
+        for tok in re.findall(r"(\d+(?:[.,]\d+)*)\s*(?:%|persen)", text):
+            vals = number_values(tok)
+            if vals & ci_levels and not vals & elsewhere:
+                issues.append(Issue("error", where, f"{tok}% is only a confidence level in the source, not a result"))
+
+    quotes = normalize(quotes)
+    up, down = bool(UP_ID.search(text)), bool(DOWN_ID.search(text))
+    q_up, q_down = bool(UP_EN.search(quotes)), bool(DOWN_EN.search(quotes))
+    if up != down and q_up != q_down and up != q_up:
+        issues.append(Issue("warning", where, "the slide and its quotes seem to point in opposite directions"))
+
+    for m in WORDED_QUANTITY_RE.finditer(text):
+        issues.append(Issue("warning", where, f"'{m.group()}' cannot be matched to a number in the source"))
+    for m in MEDICATION_RE.finditer(text):
+        issues.append(Issue("warning", where, f"medication advice: '{m.group()}'"))
+    return issues
 
 
 # --------------------------------------------------------------------------- checks
@@ -164,6 +251,15 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
         issues.append(Issue("error", f"slide {n}", "last content slide must be the takeaway"))
     if not any(s.role == "caveat" for s in slides):
         issues.append(Issue("error", "carousel", "no caveat slide; every carousel states the study's limits"))
+    if "retracted publication" in {t.lower() for t in paper.pub_types}:
+        issues.append(Issue("error", "source", "PubMed lists this paper as retracted"))
+
+    source_values |= english_number_values(paper.source_text())
+    label = f"{carousel.evidence_label} {carousel.topic_tag}"
+    for tok in numbers_in(label):
+        if not number_values(tok) & source_values:
+            issues.append(Issue("error", "cover label", f"number {tok} does not appear anywhere in the source"))
+    issues += meaning_issues("cover label", label, "", paper.source_text())
 
     for i, s in enumerate(slides, start=1):
         where = f"slide {i} ({s.role})"
@@ -180,6 +276,8 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
         for q in s.evidence:
             if not quote_in_source(q.quote, source):
                 issues.append(Issue("error", where, f"quote not found verbatim in source: \"{q.quote[:90]}\""))
+            elif word_count(q.quote) < MIN_QUOTE_WORDS:
+                issues.append(Issue("error", where, f"quote too short to support a claim: \"{q.quote}\""))
 
         slide_values: set[Decimal] = set()
         for q in s.evidence:
@@ -194,11 +292,14 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
             else:
                 issues.append(Issue("error", where, f"number {tok} does not appear anywhere in the source"))
 
+        issues += meaning_issues(where, f"{s.big_number} {s.headline} {s.body}",
+                                 " ".join(q.quote for q in s.evidence), paper.source_text())
+
         text = normalize(f"{s.headline} {s.body}")
-        if paper.is_observational:
+        if paper.needs_association_wording:
             for w in CAUSAL_WORDS:
-                if re.search(rf"\b{w}\b", text):
-                    issues.append(Issue("warning", where, f"causal word '{w}' in an observational study"))
+                if re.search(rf"(?<!tidak )(?<!belum )\b{w}\b", text):  # "belum terbukti" is the cautious form
+                    issues.append(Issue("warning", where, f"causal word '{w}', but this design cannot show causation"))
         for w in ABSOLUTE_WORDS:
             if re.search(rf"\b{re.escape(w)}\b", text):
                 issues.append(Issue("warning", where, f"overclaiming word '{w}'"))
@@ -208,7 +309,8 @@ def check_carousel(carousel: Carousel, paper: Paper, writing: WritingConfig) -> 
 
     for tok in numbers_in(carousel.caption):
         if not number_values(tok) & source_values:
-            issues.append(Issue("warning", "caption", f"number {tok} does not appear anywhere in the source"))
+            issues.append(Issue("error", "caption", f"number {tok} does not appear anywhere in the source"))
+    issues += meaning_issues("caption", carousel.caption, "", paper.source_text())
     caption_len = len(caption_text(carousel, paper))
     if caption_len > 2200:
         issues.append(Issue("error", "caption", f"{caption_len} characters; Instagram allows 2,200"))

@@ -17,8 +17,10 @@ discover ──► draft ──► check ──► review ──► (you edit ca
 | Quotes must be real | Every slide carries English quotes that must appear verbatim in the source text (`checks.py`) | Free |
 | Numbers must be sourced | Every number on a slide must appear in that slide's quotes; Indonesian `0,75` / `5.320` formats are matched to English `0.75` / `5,320` | Free |
 | Mandatory structure | Hook first, takeaway last, at least one caveat slide | Free |
-| Causal wording | "menyebabkan", "mencegah", "terbukti" flagged for cohort / case-control / cross-sectional designs | Free |
+| Causal wording | "menyebabkan", "mencegah", "terbukti" flagged unless the paper is a randomized trial, or a review of randomized trials only | Free |
 | Independent fact-check | A second Claude call reviews the Indonesian text against the whole source without seeing the drafter's quotes | ~$0.10 to 0.20 |
+| Meaning | Wrong time unit or a confidence level shown as a result is an error; opposite direction, quantities in words and medication advice are warnings. Rules catch only the plain cases | Free |
+| Review is mandatory | `render` refuses to run unless the fact-check covers every slide, finds every slide and the caption supported, and is newer than your last edit. `--force` does not skip this | Free |
 | You | `render` refuses to run while any check error remains | Your time |
 
 Errors block rendering; warnings are for you to judge.
@@ -45,6 +47,7 @@ carousel discover                  # ranked list: meta-analysis > systematic rev
 carousel draft 12345678            # fetch paper (PMC full text if open access), draft, check, fact-check
 #   read output/<date>-pmid12345678/review.md and check.txt, edit carousel.json
 carousel check output/<date>-pmid12345678
+carousel review output/<date>-pmid12345678   # needed again after any edit
 carousel render output/<date>-pmid12345678
 #   post slides/*.png and slides/caption.txt on Instagram
 ```

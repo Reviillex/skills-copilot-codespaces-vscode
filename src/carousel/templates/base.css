@@ -74,6 +74,7 @@ h1.display {
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--eyebrow-fg);
 }
 .slide--caveat .eyebrow { color: var(--emphasis-fg); }
+.slide--reference .eyebrow { color: var(--label-fg); }  /* --eyebrow-fg is the clinical background colour here */
 .bang {
   width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center;
   justify-content: center; background: var(--emphasis-fg); color: var(--on-emphasis-fg); font-size: 28px;
