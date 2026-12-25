@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -27,6 +28,8 @@ DESIGN_RANK = {
     "cross-sectional": 6,
     "other": 7,
 }
+RETRACTED_TYPES = {"retracted publication", "retraction of publication", "retraction notice"}
+RETRACTED_TITLE = re.compile(r"^\W*(retracted|retraction|withdrawn)\b", re.IGNORECASE)
 OBSERVATIONAL = {"cohort", "case-control", "cross-sectional"}
 OBSERVATIONAL_TERMS = re.compile(r"\b(?:cohorts?|observational|case-control|cross-sectional|prospective studies)\b", re.I)
 NOT_RANDOMIZED = re.compile(r"\b(?:non|quasi)[- ]?randomi[sz]ed\b", re.I)
@@ -59,6 +62,16 @@ class Paper:
     design: str = "other"
     full_text: str = ""
     license: str = ""
+    published: str = ""  # YYYY-MM-DD, or shorter when PubMed has no day or month
+    notices: list[str] = field(default_factory=list)  # e.g. "retraction", "expression of concern"
+
+    @property
+    def integrity_problem(self) -> str:
+        """"retracted", "expression of concern", or "" when PubMed carries no such notice."""
+        if (RETRACTED_TYPES & {t.lower() for t in self.pub_types} or RETRACTED_TITLE.search(self.title)
+                or "retraction" in self.notices):
+            return "retracted"
+        return "expression of concern" if "expression of concern" in self.notices else ""
 
     @property
     def is_observational(self) -> bool:
@@ -140,6 +153,22 @@ def build_query(cfg: PubMedConfig) -> str:
 # --------------------------------------------------------------------------- http
 
 
+# NCBI answers 429 when an address, possibly shared with others, sends too many requests.
+RETRY_WAITS = (2, 5, 15, 30)
+
+
+def _open_with_retry(url: str) -> bytes:
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            if wait is None or (e.code != 429 and e.code < 500):
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def _get(endpoint: str, params: dict[str, str], email: str) -> bytes:
     params = {**params, "tool": TOOL_NAME}
     if email:
@@ -148,8 +177,7 @@ def _get(endpoint: str, params: dict[str, str], email: str) -> bytes:
     if api_key:
         params["api_key"] = api_key
     url = f"{EUTILS}/{endpoint}?{urllib.parse.urlencode(params)}"
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        body = resp.read()
+    body = _open_with_retry(url)
     # NCBI allows 3 requests/s without a key, 10 with one.
     time.sleep(0.12 if api_key else 0.35)
     return body
@@ -169,6 +197,13 @@ def search(cfg: PubMedConfig) -> list[str]:
         },
         cfg.email,
     )
+    return json.loads(body)["esearchresult"]["idlist"]
+
+
+def find_recent(term: str, cfg: PubMedConfig) -> list[str]:
+    """PMIDs matching ``term`` that PubMed added within the configured window."""
+    body = _get("esearch.fcgi", {"db": "pubmed", "term": term, "retmode": "json", "datetype": "edat",
+                                 "reldate": str(cfg.days)}, cfg.email)
     return json.loads(body)["esearchresult"]["idlist"]
 
 
@@ -225,6 +260,34 @@ def classify_design(pub_types: list[str], title: str) -> str:
     return "other"
 
 
+# CommentsCorrections RefType -> notice name, matching the PubMed connector's wording.
+NOTICE_TYPES = {
+    "RetractionIn": "retraction",
+    "ExpressionOfConcernIn": "expression of concern",
+}
+MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
+
+
+def iso_date(year: str, month: str = "", day: str = "") -> str:
+    """Join PubMed date parts; months come as "Dec" or "12"."""
+    number = int(month) if month.isdigit() else MONTHS.get(month[:3].lower(), 0)
+    parts = [year]
+    if year and number:
+        parts.append(f"{number:02d}")
+        if day.isdigit():
+            parts.append(f"{int(day):02d}")
+    return "-".join(parts)
+
+
+def _published(article: ET.Element) -> str:
+    for path in ("ArticleDate", "Journal/JournalIssue/PubDate"):
+        el = article.find(path)
+        if el is not None and _text(el.find("Year")):
+            return iso_date(*(_text(el.find(tag)) for tag in ("Year", "Month", "Day")))
+    return ""
+
+
 def parse_pubmed_xml(body: bytes) -> list[Paper]:
     root = ET.fromstring(body)
     papers: list[Paper] = []
@@ -254,6 +317,9 @@ def parse_pubmed_xml(body: bytes) -> list[Paper]:
 
         pub_types = [_text(p) for p in article.findall("PublicationTypeList/PublicationType")]
 
+        notices = [NOTICE_TYPES[c.get("RefType")] for c in cit.findall("CommentsCorrectionsList/CommentsCorrections")
+                   if c.get("RefType") in NOTICE_TYPES]
+
         doi = pmcid = ""
         for aid in art.findall("PubmedData/ArticleIdList/ArticleId"):
             if aid.get("IdType") == "doi":
@@ -273,6 +339,8 @@ def parse_pubmed_xml(body: bytes) -> list[Paper]:
                 pmcid=pmcid,
                 pub_types=pub_types,
                 design=classify_design(pub_types, title),
+                published=_published(article) or year,
+                notices=notices,
             )
         )
     return papers
