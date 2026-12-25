@@ -76,6 +76,10 @@ def cmd_discover(args: argparse.Namespace, cfg: Config) -> int:
     except urllib.error.URLError as e:
         print(f"PubMed request failed: {e.reason}")
         return 1
+    for p in papers:
+        if p.integrity_problem:
+            print(f"Left out PMID {p.pmid} ({p.integrity_problem}): {p.title[:90]}")
+    papers = [p for p in papers if not p.integrity_problem]
     if not papers:
         print(f"No candidates in the last {cfg.pubmed.days} days. Try --days 14 or widen topics in carousel.toml.")
         return 0
@@ -169,6 +173,9 @@ def cmd_draft(args: argparse.Namespace, cfg: Config) -> int:
         paper = fetch_paper(args.pmid, cfg.pubmed, with_full_text=not args.abstract_only)
     except (urllib.error.URLError, LookupError) as e:
         print(f"Could not fetch PMID {args.pmid}: {getattr(e, 'reason', e)}")
+        return 1
+    if paper.integrity_problem:
+        print(f"Stopped: PubMed notice on PMID {args.pmid}: {paper.integrity_problem}. Choose another paper.")
         return 1
     folder.mkdir(parents=True, exist_ok=True)
     paper.save(folder / "paper.json")
